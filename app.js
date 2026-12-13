@@ -122,6 +122,7 @@ function upahAbsen(a){ // pecahan x upah snapshot + lembur jam (upah/7 per jam, 
 function keMenitJam(j){const m=/^(\d{1,2}):(\d{2})$/.exec(String(j||""));
   return m?(+m[1])*60+(+m[2]):null}
 const bulatSeperempat=n=>Math.round(n*4)/4;
+const bulatSetengah=n=>Math.round(n*2)/2; // lembur tahapan 1/2 hari: s/d 20.00 = 0,5; s/d 22.00 = 1
 /* Aturan jam (diatur di Lainnya): masuk standar-pulang standar = 1 hari
    (bawaan 08.00-16.00 istirahat 1 jam). Kerja lanjut sampai jam lembur sore
    (bawaan 22.00) = lembur sore penuh +1 hari, total 2 hari. Di tengah-tengah
@@ -151,12 +152,12 @@ function pecahanDariJam(jamMasuk,jamKeluar,istirahatJam=0,jamStandar=7,aturan){
   // lembur sore: sesudah jam pulang standar sampai batas lembur sore
   const menitSore=Math.max(0,Math.min(keluar,soreSampai)-Math.max(masuk,pStd));
   const jendelaSore=Math.max(1,soreSampai-pStd);
-  const lemburSore=bulatSeperempat(Math.min(1,menitSore/jendelaSore)
+  const lemburSore=bulatSetengah(Math.min(1,menitSore/jendelaSore)
     *(+aturan.lemburSoreHari||0));
   // lembur pagi: masuk sebelum jam standar, dari batas lembur pagi
   const menitPagi=masuk<mStd?Math.max(0,mStd-Math.max(masuk,pagiDari)):0;
   const jendelaPagi=Math.max(1,mStd-pagiDari);
-  const lemburPagi=bulatSeperempat(Math.min(1,menitPagi/jendelaPagi)
+  const lemburPagi=bulatSetengah(Math.min(1,menitPagi/jendelaPagi)
     *(+aturan.lemburPagiHari||0));
   return{jamBersih:Math.round(bersihJam*100)/100,pecahan,lemburSore,lemburPagi,
     jamStandar:standar,totalHari:Math.round((pecahan+lemburSore+lemburPagi)*100)/100};
@@ -1318,7 +1319,7 @@ function vLainnya(){
       <label>Lembur pagi dari jam<input id="aturPagiDari" type="time" value="${esc(S.set.aturanJam.lemburPagiDari)}"></label>
       <label>Lembur pagi penuh = berapa hari<input id="aturPagiHari" type="number" inputmode="decimal" min="0" step="0.5" value="${S.set.aturanJam.lemburPagiHari}"></label>
     </div>
-    <p class="label">Contoh bawaan: 08.00–16.00 = 1 hari. Lanjut 16.00–22.00 = lembur sore +1 hari, total 2 hari.
+    <p class="label">Contoh bawaan: 08.00–16.00 = 1 hari. Lanjut sampai 20.00 = lembur ½ hari, total 1½ hari. Lanjut sampai 22.00 = lembur 1 hari, total 2 hari.
     Pulang 19.00 = lembur sore 0,5, total 1,5 hari.</p></details>
     <details class="lipat"><summary>Tampilan</summary>
     <label>Tema
