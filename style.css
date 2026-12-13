@@ -175,3 +175,9 @@ body.tema-gelap .tabel-rekap tr.total td{background:#4a2c10;color:#ffd9ad}
  #areaCetak .ttd div{text-align:center;min-width:200px}
  #areaCetak .ttd .garis{margin-top:64px;border-top:1px solid #000;padding-top:4px}
 }
+@media print{
+ #areaCetak .blok-orang{margin-bottom:18px;page-break-inside:avoid}
+ #areaCetak .blok-orang td.nama{vertical-align:middle;text-align:center}
+ #areaCetak .ringkasan{width:55%;margin-top:6px}
+ #areaCetak .ringkasan td{border:0;border-bottom:1px solid #999}
+}

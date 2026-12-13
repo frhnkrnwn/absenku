@@ -9,8 +9,8 @@ Jalan offline, data tersimpan di HP/browser masing-masing (localStorage).
 - **Kasbon**: dicatat per orang, dipotong otomatis di rekap mingguan (paling lama dulu, maks sebesar upah minggu itu).
 - **Rekap mingguan otomatis** Senin–Minggu: hari per hari, total hari, upah kotor, lembur, potong kasbon, diterima, total semua.
 - **Tandai sudah dibayar**: potongan kasbon jadi permanen, bisa dibatalkan.
-- **Ekspor Excel** `.xlsx` asli: sheet "Rekap Mingguan" + "Rincian Harian", kop, header, format Rp, siap cetak A4 mendatar.
-- **Ekspor PDF template Excel**: tabel grid yang sama persis dengan Excel, kop + tanda tangan, A4 mendatar (pilih "Simpan sebagai PDF" di layar cetak).
+- **Ekspor Excel** `.xlsx` asli: sheet "Absen" template per orang (Nama, Hari, Tanggal, Jam Kerja Masuk/Pulang, Harian, Lembur Masuk Sore, Lembur Masuk Pagi, Total, Grand Total, Upah, ringkasan + potong kasbon) + sheet "Ringkasan" + "Rincian Harian".
+- **Ekspor PDF template Excel**: blok per orang yang sama persis dengan Excel, kop + ringkasan + tanda tangan, A4 mendatar (pilih "Simpan sebagai PDF" di layar cetak). Rentang tanggal bebas juga bisa diekspor.
 - Pengaturan nama usaha/proyek, hari gajian, tema gelap, ukuran huruf. Cadangan data unduh/pulihkan JSON.
 - PWA: bisa dipasang di layar utama HP, jalan offline sesudah dibuka sekali.
 

@@ -48,10 +48,13 @@ const pekerjaById=id=>S.pekerja.find(p=>p.id===id);
 function absenDi(pekerjaId,tanggal){return S.absen.find(a=>a.pekerjaId===pekerjaId&&a.tanggal===tanggal)}
 function upahAbsen(a){ // pecahan x upah snapshot + lembur jam (upah/7 per jam, datar)
   const pec=+a.pecahan||0,upah=+a.upahSnapshot||0;
-  const lemburJam=pec>0&&pec<=1?(+a.lemburJam||0):0; // 1,5/2 sudah termasuk lembur
+  const lemburSore=+a.lemburSore||0,lemburPagi=+a.lemburPagi||0;
+  const lemburJam=pec>0&&pec<=1?(+a.lemburJam||0):0; // data lama
   const kotor=Math.round(pec*upah);
-  const lemburRp=Math.round(lemburJam*(upah/7));
-  return{pecahan:pec,kotor,lemburJam,lemburRp,total:kotor+lemburRp};
+  const lemburRp=Math.round((lemburSore+lemburPagi)*upah+lemburJam*(upah/7));
+  return{pecahan:pec,kotor,lemburJam,lemburSore,lemburPagi,
+    lemburHari:Math.round((lemburSore+lemburPagi)*100)/100,
+    lemburRp,total:kotor+lemburRp};
 }
 /* Jam masuk-keluar -> pecahan hari. Standar 1 hari = jamStandar (bawaan 7 jam,
    sama seperti BangunKu), dibulatkan per seperempat hari, maks 2 hari.
@@ -76,18 +79,27 @@ function bayarMinggu(senin){return S.bayar.find(b=>b.senin===senin)}
 /* Rekap satu minggu (Senin..Minggu). Kasbon dipotong otomatis dari yang
    paling lama, tidak melebihi upah minggu itu. Kalau minggu sudah ditandai
    dibayar, potongan memakai catatan pembayaran (kasbon sudah berkurang). */
-function rekapMinggu(senin){
-  const tanggal=tanggalMinggu(senin),akhir=tanggal[6];
-  const sudahBayar=bayarMinggu(senin);
+function daftarTanggal(dari,sampai){
+  const out=[];let t=dari;
+  while(t<=sampai&&out.length<62){out.push(t);t=tambahHari(t,1)}
+  return out;
+}
+function rekapMinggu(senin){return rekapDari(tanggalMinggu(senin),bayarMinggu(senin))}
+function rekapRentang(dari,sampai){return rekapDari(daftarTanggal(dari,sampai),null)}
+function rekapDari(tanggal,sudahBayar){
+  const senin=tanggal[0],akhir=tanggal[tanggal.length-1];
   const baris=[];
   for(const org of S.pekerja){
     const perHari=tanggal.map(t=>{const a=absenDi(org.id,t);
-      return a?{tanggal:t,...upahAbsen(a)}:{tanggal:t,pecahan:0,kotor:0,lemburJam:0,lemburRp:0,total:0}});
-    const adaAbsen=perHari.some(h=>h.pecahan>0||h.lemburJam>0);
+      return a?{tanggal:t,...upahAbsen(a)}:{tanggal:t,pecahan:0,kotor:0,lemburJam:0,lemburSore:0,lemburPagi:0,lemburHari:0,lemburRp:0,total:0}});
+    const adaAbsen=perHari.some(h=>h.pecahan>0||h.lemburJam>0||h.lemburHari>0);
     if(!org.aktif&&!adaAbsen)continue;
     const totalHari=Math.round(perHari.reduce((t,h)=>t+h.pecahan,0)*100)/100;
     const kotor=perHari.reduce((t,h)=>t+h.kotor,0);
     const lemburJam=Math.round(perHari.reduce((t,h)=>t+h.lemburJam,0)*100)/100;
+    const lemburSore=Math.round(perHari.reduce((t,h)=>t+h.lemburSore,0)*100)/100;
+    const lemburPagi=Math.round(perHari.reduce((t,h)=>t+h.lemburPagi,0)*100)/100;
+    const grandTotalHari=Math.round((totalHari+lemburSore+lemburPagi)*100)/100;
     const lemburRp=perHari.reduce((t,h)=>t+h.lemburRp,0);
     const hak=kotor+lemburRp;
     let potongKasbon=0,alokasi=[];
@@ -102,7 +114,7 @@ function rekapMinggu(senin){
         alokasi.push({kasbonId:k.id,jumlah:ambil});potongKasbon+=ambil;sisaHak-=ambil;
       }
     }
-    baris.push({pekerja:org,perHari,totalHari,kotor,lemburJam,lemburRp,hak,
+    baris.push({pekerja:org,perHari,totalHari,lemburSore,lemburPagi,grandTotalHari,kotor,lemburJam,lemburRp,hak,
       potongKasbon,alokasi,bersih:hak-potongKasbon,
       sisaKasbon:kasbonSisa(org.id).reduce((t,k)=>t+k.sisa,0)});
   }
@@ -175,7 +187,7 @@ function sheetXml(baris,opsi={}){
   return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${beku}<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${cols}</cols><sheetData>${rows}</sheetData>${gabung}<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/><pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5"/></worksheet>`;
 }
-const ST={judul:1,subjudul:2,header:3,teks:4,nama:5,tengah:6,uang:7,uangTebal:8,totalTeks:9,totalTengah:10,totalUang:11};
+const ST={judul:1,subjudul:2,header:3,teks:4,nama:5,tengah:6,uang:7,uangTebal:8,totalTeks:9,totalTengah:10,totalUang:11,tengahTebal:12,uangPolos:13,teksTebalPolos:14};
 function stylesXml(){return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;#,##0"/></numFmts>
@@ -197,7 +209,7 @@ function stylesXml(){return`<?xml version="1.0" encoding="UTF-8" standalone="yes
 <border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>
 </borders>
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-<cellXfs count="12">
+<cellXfs count="15">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="center"/></xf>
@@ -210,6 +222,9 @@ function stylesXml(){return`<?xml version="1.0" encoding="UTF-8" standalone="yes
 <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
 <xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="164" fontId="4" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="4" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`}
 
 function kopRekap(r){
@@ -217,6 +232,12 @@ function kopRekap(r){
   return{judul:(usaha?usaha.toUpperCase()+" — ":"")+"REKAP ABSEN & GAJIAN MINGGUAN",
     sub:`Periode ${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)} · Gajian hari ${HARI[S.set.hariGajian]}`+
       (r.sudahBayar?` · SUDAH DIBAYAR ${tglSingkat(r.sudahBayar.tanggalBayar)}`:"")};
+}
+function kolomRekap(r){
+  return["No","Nama","Bidang / Jabatan",
+    ...r.tanggal.map(t=>{const d=parseIso(t);
+      return HARI_SINGKAT[d.getDay()]+" "+d.getDate()+"/"+(d.getMonth()+1)}),
+    "Total Hari","Upah / Hari","Upah Kotor","Lembur","Potong Kasbon","Diterima"];
 }
 const KOLOM_REKAP=["No","Nama","Bidang / Jabatan","Sen","Sel","Rab","Kam","Jum","Sab","Min",
   "Total Hari","Upah / Hari","Upah Kotor","Lembur","Potong Kasbon","Diterima"];
@@ -226,7 +247,7 @@ function barisExcelRekap(r){
     [{v:kop.judul,s:ST.judul}],
     [{v:kop.sub,s:ST.subjudul}],
     [],
-    KOLOM_REKAP.map(h=>({v:h,s:ST.header})),
+    kolomRekap(r).map(h=>({v:h,s:ST.header})),
   ];
   r.baris.forEach((b,i)=>{
     baris.push([
@@ -243,19 +264,20 @@ function barisExcelRekap(r){
   });
   baris.push([
     {v:"",s:ST.totalTeks},{v:"TOTAL",s:ST.totalTeks},{v:"",s:ST.totalTeks},
-    ...[0,1,2,3,4,5,6].map(i=>({v:Math.round(r.baris.reduce((t,b)=>t+b.perHari[i].pecahan,0)*100)/100,t:"n",s:ST.totalTengah})),
+    ...r.tanggal.map((_,i)=>({v:Math.round(r.baris.reduce((t,b)=>t+b.perHari[i].pecahan,0)*100)/100,t:"n",s:ST.totalTengah})),
     {v:r.total.totalHari,t:"n",s:ST.totalTengah},{v:"",s:ST.totalTeks},
     {v:r.total.kotor,t:"n",s:ST.totalUang},{v:r.total.lemburRp,t:"n",s:ST.totalUang},
     {v:r.total.potongKasbon,t:"n",s:ST.totalUang},{v:r.total.bersih,t:"n",s:ST.totalUang},
   ]);
-  baris.push([],[],[
-    {v:"Mengetahui / Mandor,",s:ST.teks},null,null,null,null,null,null,null,null,null,null,null,null,null,
-    {v:"Penerima,",s:ST.teks}]);
+  const ttd=Array(kolomRekap(r).length).fill(null);
+  ttd[0]={v:"Mengetahui / Mandor,",s:ST.teks};
+  ttd[ttd.length-1]={v:"Penerima,",s:ST.teks};
+  baris.push([],[],ttd);
   return baris;
 }
 function barisExcelRincian(r){
   const baris=[[{v:"RINCIAN ABSEN HARIAN — "+tglSingkat(r.senin)+" s/d "+tglSingkat(r.akhir),s:ST.judul}],[],
-    ["Tanggal","Hari","Nama","Bidang / Jabatan","Jam Masuk","Jam Keluar","Istirahat (jam)","Hari Kerja","Upah / Hari","Upah","Lembur (jam)","Lembur (Rp)","Total","Catatan"]
+    ["Tanggal","Hari","Nama","Bidang / Jabatan","Jam Masuk","Jam Keluar","Istirahat (jam)","Hari Kerja","Upah / Hari","Upah","Lembur Masuk Sore","Lembur Masuk Pagi","Lembur (Rp)","Total","Catatan"]
       .map(h=>({v:h,s:ST.header}))];
   const semua=S.absen.filter(a=>a.tanggal>=r.senin&&a.tanggal<=r.akhir)
     .sort((a,b)=>a.tanggal<b.tanggal?-1:a.tanggal>b.tanggal?1:0);
@@ -267,31 +289,111 @@ function barisExcelRincian(r){
       {v:a.jamMasuk||"",s:ST.tengah},{v:a.jamKeluar||"",s:ST.tengah},
       {v:a.istirahatJam??"",t:a.istirahatJam==null?"s":"n",s:ST.tengah},
       {v:h.pecahan,t:"n",s:ST.tengah},{v:a.upahSnapshot,t:"n",s:ST.uang},
-      {v:h.kotor,t:"n",s:ST.uang},{v:h.lemburJam,t:"n",s:ST.tengah},
+      {v:h.kotor,t:"n",s:ST.uang},{v:h.lemburSore,t:"n",s:ST.tengah},{v:h.lemburPagi,t:"n",s:ST.tengah},
       {v:h.lemburRp,t:"n",s:ST.uang},{v:h.total,t:"n",s:ST.uangTebal},
       {v:a.catatan||"",s:ST.teks}]);
   }
   return baris;
 }
-function buatXlsx(senin){
-  const r=rekapMinggu(senin);
-  const sheet1=sheetXml(barisExcelRekap(r),{
-    lebar:[6,24,20,7,7,7,7,7,7,7,11,15,16,14,16,17],
-    gabung:["A1:P1","A2:P2"],bekuBaris:4,tinggi:{0:26,3:34}});
-  const sheet2=sheetXml(barisExcelRincian(r),{
-    lebar:[15,11,24,20,12,12,14,11,15,16,13,15,16,26],gabung:["A1:N1"],bekuBaris:3,tinggi:{0:26,2:34}});
+
+/* Template persis punya Farhan: blok per orang — NAMA | HARI | TANGGAL |
+   JAM KERJA MASUK/PULANG | HARIAN | LEMBUR MASUK SORE | LEMBUR MASUK PAGI,
+   lalu TOTAL, GRAND TOTAL, UPAH, dan ringkasan di bawah. */
+function tglSlash(iso){const d=parseIso(iso);
+  return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear()}
+function barisExcelTemplate(r){
+  const kop=kopRekap(r),baris=[],gabung=[];
+  const H=v=>({v,s:ST.header}),T=v=>({v,s:ST.tengah}),
+    N=(v,t)=>({v,t:t||"s",s:ST.tengah}),TB=v=>({v,t:"n",s:ST.tengahTebal});
+  baris.push([{v:kop.judul,s:ST.judul}],[{v:kop.sub,s:ST.subjudul}],[]);
+  gabung.push("A1:H1","A2:H2");
+  for(const b of r.baris){
+    const k=baris.length+1; // baris header pertama (1-based)
+    baris.push([H("NAMA"),H("HARI"),H("TANGGAL"),H("JAM KERJA"),null,
+      H("HARIAN"),H("LEMBUR MASUK SORE"),H("LEMBUR MASUK PAGI")]);
+    baris.push([null,null,null,H("MASUK"),H("PULANG"),null,null,null]);
+    gabung.push(`A${k}:A${k+1}`,`B${k}:B${k+1}`,`C${k}:C${k+1}`,`D${k}:E${k}`,
+      `F${k}:F${k+1}`,`G${k}:G${k+1}`,`H${k}:H${k+1}`);
+    const awalData=baris.length+1;
+    b.perHari.forEach((h,i)=>{
+      const a=absenDi(b.pekerja.id,h.tanggal),d=parseIso(h.tanggal);
+      baris.push([
+        i===0?{v:b.pekerja.nama+(b.pekerja.bidang?" ("+b.pekerja.bidang+")":""),s:ST.tengahTebal}:null,
+        T(HARI[d.getDay()]),T(tglSlash(h.tanggal)),
+        T(a&&a.jamMasuk?a.jamMasuk:"-"),T(a&&a.jamKeluar?a.jamKeluar:"-"),
+        N(h.pecahan||0,"n"),
+        h.lemburSore?N(h.lemburSore,"n"):T("-"),
+        h.lemburPagi?N(h.lemburPagi,"n"):T("-")]);
+    });
+    if(b.perHari.length>1)gabung.push(`A${awalData}:A${awalData+b.perHari.length-1}`);
+    let row=baris.length+1;
+    baris.push([null,null,null,{v:"TOTAL",s:ST.tengahTebal},null,
+      TB(b.totalHari),TB(b.lemburSore),TB(b.lemburPagi)]);
+    gabung.push(`D${row}:E${row}`);row++;
+    baris.push([null,null,null,{v:"GRAND TOTAL",s:ST.tengahTebal},null,
+      TB(b.grandTotalHari),null,null]);
+    gabung.push(`D${row}:E${row}`,`F${row}:H${row}`);row++;
+    baris.push([null,null,null,{v:"UPAH",s:ST.tengahTebal},null,
+      TB(b.grandTotalHari),{v:b.pekerja.upah,t:"n",s:ST.uangTebal},
+      {v:b.hak,t:"n",s:ST.uangTebal}]);
+    gabung.push(`D${row}:E${row}`);row++;
+    if(b.potongKasbon>0){
+      baris.push([null,null,null,{v:"POTONG KASBON",s:ST.tengahTebal},null,null,null,
+        {v:-b.potongKasbon,t:"n",s:ST.uangTebal}]);
+      gabung.push(`D${row}:G${row}`);row++;
+      baris.push([null,null,null,{v:"DITERIMA",s:ST.tengahTebal},null,null,null,
+        {v:b.bersih,t:"n",s:ST.uangTebal}]);
+      gabung.push(`D${row}:G${row}`);row++;
+    }
+    baris.push([]);
+  }
+  // ringkasan bawah, seperti template: nama + jumlah, total, potong kasbon, sisa
+  for(const b of r.baris){
+    const row=baris.length+1;
+    baris.push([{v:b.pekerja.nama.toUpperCase(),s:ST.teksTebalPolos},null,null,null,null,null,null,
+      {v:b.hak,t:"n",s:ST.uangPolos}]);
+    gabung.push(`A${row}:C${row}`);
+  }
+  let row=baris.length+1;
+  baris.push([{v:"TOTAL",s:ST.teksTebalPolos},null,null,null,null,null,null,
+    {v:r.total.hak,t:"n",s:ST.uangPolos}]);
+  gabung.push(`A${row}:C${row}`);row++;
+  if(r.total.potongKasbon>0){
+    baris.push([{v:"POTONG KASBON",s:ST.teksTebalPolos},null,null,null,null,null,null,
+      {v:r.total.potongKasbon,t:"n",s:ST.uangPolos}]);
+    gabung.push(`A${row}:C${row}`);row++;
+    baris.push([{v:"SISA DIBAYAR",s:ST.teksTebalPolos},null,null,null,null,null,null,
+      {v:r.total.bersih,t:"n",s:ST.uangPolos}]);
+    gabung.push(`A${row}:C${row}`);
+  }
+  return{baris,gabung};
+}
+
+function buatXlsx(senin){return buatXlsxDari(rekapMinggu(senin))}
+function buatXlsxRentang(dari,sampai){return buatXlsxDari(rekapRentang(dari,sampai))}
+function buatXlsxDari(r){
+  const tpl=barisExcelTemplate(r);
+  const sheet1=sheetXml(tpl.baris,{
+    lebar:[26,13,15,11,11,11,18,18],gabung:tpl.gabung,tinggi:{0:26}});
+  const nKol=kolomRekap(r).length,hurufAkhir=refKolom(nKol-1);
+  const sheet2=sheetXml(barisExcelRekap(r),{
+    lebar:[6,24,20,...r.tanggal.map(()=>9),11,15,16,14,16,17],
+    gabung:["A1:"+hurufAkhir+"1","A2:"+hurufAkhir+"2"],bekuBaris:4,tinggi:{0:26,3:34}});
+  const sheet3=sheetXml(barisExcelRincian(r),{
+    lebar:[15,11,24,20,12,12,14,11,15,16,16,16,15,16,26],gabung:["A1:O1"],bekuBaris:3,tinggi:{0:26,2:34}});
   return zipStore([
     {nama:"[Content_Types].xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
     {nama:"_rels/.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
     {nama:"xl/workbook.xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Rekap Mingguan" sheetId="1" r:id="rId1"/><sheet name="Rincian Harian" sheetId="2" r:id="rId2"/></sheets></workbook>`},
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Absen" sheetId="1" r:id="rId1"/><sheet name="Ringkasan" sheetId="2" r:id="rId2"/><sheet name="Rincian Harian" sheetId="3" r:id="rId3"/></sheets></workbook>`},
     {nama:"xl/_rels/workbook.xml.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
     {nama:"xl/styles.xml",isi:stylesXml()},
     {nama:"xl/worksheets/sheet1.xml",isi:sheet1},
     {nama:"xl/worksheets/sheet2.xml",isi:sheet2},
+    {nama:"xl/worksheets/sheet3.xml",isi:sheet3},
   ]);
 }
 function unduh(nama,blob){
@@ -308,27 +410,61 @@ function eksporExcel(senin){
 }
 /* PDF memakai template Excel yang sama persis: tabel grid, kop, kolom,
    header navy, baris total — dicetak A4 mendatar, simpan sebagai PDF. */
-function eksporPdf(senin){
-  const r=rekapMinggu(senin);
+function eksporExcelRentang(){
+  const dari=$("#rentangDari").value,sampai=$("#rentangSampai").value;
+  if(!dari||!sampai||sampai<dari){toast("Pilih tanggal dari dan sampai yang benar");return}
+  const r=rekapRentang(dari,sampai);
+  if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
+  unduh(`rekap-absen-${dari}-sd-${sampai}.xlsx`,
+    new Blob([buatXlsxRentang(dari,sampai)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  toast("Excel rentang tanggal terunduh");
+}
+function eksporPdfRentang(){
+  const dari=$("#rentangDari").value,sampai=$("#rentangSampai").value;
+  if(!dari||!sampai||sampai<dari){toast("Pilih tanggal dari dan sampai yang benar");return}
+  eksporPdfDari(rekapRentang(dari,sampai));
+}
+function eksporPdf(senin){eksporPdfDari(rekapMinggu(senin))}
+function eksporPdfDari(r){
   if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
   const kop=kopRekap(r);
-  const kepala=KOLOM_REKAP.map(h=>`<th>${esc(h)}</th>`).join("");
-  const isi=r.baris.map((b,i)=>`<tr><td>${i+1}</td><td class="nama">${esc(b.pekerja.nama)}</td>
-    <td>${esc(b.pekerja.bidang||"-")}</td>
-    ${b.perHari.map(h=>`<td>${h.pecahan?fmtHari(h.pecahan):"0"}</td>`).join("")}
-    <td><strong>${fmtHari(b.totalHari)}</strong></td>
-    <td class="kanan">${rp(b.pekerja.upah)}</td><td class="kanan">${rp(b.kotor)}</td>
-    <td class="kanan">${rp(b.lemburRp)}</td><td class="kanan">${rp(b.potongKasbon)}</td>
-    <td class="kanan"><strong>${rp(b.bersih)}</strong></td></tr>`).join("");
+  const blok=r.baris.map(b=>`
+    <table class="blok-orang"><thead>
+      <tr><th rowspan="2">NAMA</th><th rowspan="2">HARI</th><th rowspan="2">TANGGAL</th>
+      <th colspan="2">JAM KERJA</th><th rowspan="2">HARIAN</th>
+      <th rowspan="2">LEMBUR MASUK SORE</th><th rowspan="2">LEMBUR MASUK PAGI</th></tr>
+      <tr><th>MASUK</th><th>PULANG</th></tr></thead><tbody>
+      ${b.perHari.map((h,i)=>{const a=absenDi(b.pekerja.id,h.tanggal),d=parseIso(h.tanggal);
+        return`<tr>${i===0?`<td class="nama" rowspan="${b.perHari.length}">${esc(b.pekerja.nama)}${b.pekerja.bidang?" ("+esc(b.pekerja.bidang)+")":""}</td>`:""}
+        <td>${HARI[d.getDay()]}</td><td>${tglSlash(h.tanggal)}</td>
+        <td>${a&&a.jamMasuk?esc(a.jamMasuk):"-"}</td><td>${a&&a.jamKeluar?esc(a.jamKeluar):"-"}</td>
+        <td>${fmtHari(h.pecahan||0)}</td>
+        <td>${h.lemburSore?fmtHari(h.lemburSore):"-"}</td>
+        <td>${h.lemburPagi?fmtHari(h.lemburPagi):"-"}</td></tr>`}).join("")}
+      <tr class="total"><td colspan="3"></td><td colspan="2">TOTAL</td>
+        <td>${fmtHari(b.totalHari)}</td><td>${fmtHari(b.lemburSore)}</td><td>${fmtHari(b.lemburPagi)}</td></tr>
+      <tr class="total"><td colspan="3"></td><td colspan="2">GRAND TOTAL</td>
+        <td colspan="3">${fmtHari(b.grandTotalHari)}</td></tr>
+      <tr class="total"><td colspan="3"></td><td colspan="2">UPAH</td>
+        <td>${fmtHari(b.grandTotalHari)}</td><td class="kanan">${rp(b.pekerja.upah)}</td>
+        <td class="kanan">${rp(b.hak)}</td></tr>
+      ${b.potongKasbon>0?`<tr class="total"><td colspan="3"></td><td colspan="4">POTONG KASBON</td>
+        <td class="kanan">-${rp(b.potongKasbon)}</td></tr>
+      <tr class="total"><td colspan="3"></td><td colspan="4">DITERIMA</td>
+        <td class="kanan">${rp(b.bersih)}</td></tr>`:""}
+    </tbody></table>`).join("");
+  const ringkasan=`<table class="ringkasan"><tbody>
+    ${r.baris.map(b=>`<tr><td class="nama">${esc(b.pekerja.nama.toUpperCase())}</td>
+      <td class="kanan">${rp(b.hak)}</td></tr>`).join("")}
+    <tr class="total"><td class="nama">TOTAL</td><td class="kanan">${rp(r.total.hak)}</td></tr>
+    ${r.total.potongKasbon>0?`<tr><td class="nama">POTONG KASBON</td>
+      <td class="kanan">${rp(r.total.potongKasbon)}</td></tr>
+    <tr class="total"><td class="nama">SISA DIBAYAR</td>
+      <td class="kanan">${rp(r.total.bersih)}</td></tr>`:""}
+    </tbody></table>`;
   $("#areaCetak").innerHTML=`
     <div class="kop"><h1>${esc(kop.judul)}</h1><p>${esc(kop.sub)}</p></div>
-    <table><thead><tr>${kepala}</tr></thead><tbody>${isi}
-    <tr class="total"><td></td><td class="nama">TOTAL</td><td></td>
-    ${[0,1,2,3,4,5,6].map(i=>`<td>${fmtHari(r.baris.reduce((t,b)=>t+b.perHari[i].pecahan,0))}</td>`).join("")}
-    <td>${fmtHari(r.total.totalHari)}</td><td></td>
-    <td class="kanan">${rp(r.total.kotor)}</td><td class="kanan">${rp(r.total.lemburRp)}</td>
-    <td class="kanan">${rp(r.total.potongKasbon)}</td><td class="kanan">${rp(r.total.bersih)}</td></tr>
-    </tbody></table>
+    ${blok}${ringkasan}
     <div class="ttd"><div>Mengetahui / Mandor,<div class="garis">( ............................ )</div></div>
     <div>Penerima,<div class="garis">( ............................ )</div></div></div>`;
   toast("Pilih 'Simpan sebagai PDF' di layar cetak");
@@ -397,10 +533,14 @@ function kartuAbsenOrang(org,tanggal){
       = ${fmtHari(pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar).pecahan)} hari
       (1 hari = ${fmtHari(S.set.jamStandar||7)} jam). Ketuk tombol hari di atas kalau mau ubah manual.</p>`:""}
     ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>
-    <label>Lembur (jam) — upah lembur per jam = upah harian ÷ 7
-      <input type="number" inputmode="decimal" min="0" step="0.5" value="${a.lemburJam||""}"
-        placeholder="0" onchange="ubahLembur('${a.id}',this.value)" ${pec>1||pec===0?"disabled":""}></label>
-    ${pec>1?`<p class="label">Pecahan ${fmtHari(pec)} hari sudah termasuk lembur malam, jam lembur tidak ditambah lagi.</p>`:""}
+    <div class="grid">
+      <label>Lembur masuk sore (hari)
+        <input type="number" inputmode="decimal" min="0" step="0.5" value="${a.lemburSore||""}"
+          placeholder="0" onchange="ubahLemburHari('${a.id}','lemburSore',this.value)"></label>
+      <label>Lembur masuk pagi (hari)
+        <input type="number" inputmode="decimal" min="0" step="0.5" value="${a.lemburPagi||""}"
+          placeholder="0" onchange="ubahLemburHari('${a.id}','lemburPagi',this.value)"></label>
+    </div>
     <label>Catatan (boleh kosong)
       <input value="${esc(a.catatan||"")}" placeholder="mis. pulang cepat, kerja di lantai 2"
         onchange="ubahCatatanAbsen('${a.id}',this.value)"></label>`
@@ -457,8 +597,8 @@ if(typeof window!=="undefined")window.ubahJamOrang=(pekerjaId,tanggal,field,nila
     S.absen.push(a);}
   window.ubahJam(a.id,field,nilai);
 };
-if(typeof window!=="undefined")window.ubahLembur=(id,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
-  a.lemburJam=Math.max(0,+nilai||0);simpan();render()};
+if(typeof window!=="undefined")window.ubahLemburHari=(id,field,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
+  a[field]=Math.max(0,+nilai||0);simpan();render()};
 if(typeof window!=="undefined")window.ubahCatatanAbsen=(id,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
   a.catatan=nilai;simpan();toast("Catatan tersimpan")};
 if(typeof window!=="undefined")window.absenSemuaSatuHari=()=>{
@@ -471,7 +611,7 @@ if(typeof window!=="undefined")window.absenSemuaSatuHari=()=>{
 
 function tabelRekapHtml(r){
   if(!r.baris.length)return`<p class="besar">Belum ada pekerja. Tambah pekerja dulu, rekapnya otomatis terisi.</p>`;
-  const kepala=KOLOM_REKAP.map(h=>`<th>${esc(h)}</th>`).join("");
+  const kepala=kolomRekap(r).map(h=>`<th>${esc(h)}</th>`).join("");
   const isi=r.baris.map((b,i)=>`<tr><td>${i+1}</td><td class="nama">${esc(b.pekerja.nama)}</td>
     <td>${esc(b.pekerja.bidang||"-")}</td>
     ${b.perHari.map(h=>`<td>${h.pecahan?fmtHari(h.pecahan):"0"}</td>`).join("")}
@@ -482,7 +622,7 @@ function tabelRekapHtml(r){
   return`<div class="tabel-geser"><table class="tabel-rekap">
     <thead><tr>${kepala}</tr></thead><tbody>${isi}
     <tr class="total"><td></td><td class="nama">TOTAL</td><td></td>
-    ${[0,1,2,3,4,5,6].map(i=>`<td>${fmtHari(r.baris.reduce((t,b)=>t+b.perHari[i].pecahan,0))}</td>`).join("")}
+    ${r.tanggal.map((_,i)=>`<td>${fmtHari(r.baris.reduce((t,b)=>t+b.perHari[i].pecahan,0))}</td>`).join("")}
     <td>${fmtHari(r.total.totalHari)}</td><td></td>
     <td class="kanan">${rp(r.total.kotor)}</td><td class="kanan">${rp(r.total.lemburRp)}</td>
     <td class="kanan">${rp(r.total.potongKasbon)}</td><td class="kanan">${rp(r.total.bersih)}</td></tr>
@@ -510,6 +650,16 @@ function vRekap(){
       <button onclick="eksporExcel('${r.senin}')">📗 Ekspor Excel (.xlsx)</button>
       <button onclick="eksporPdf('${r.senin}')">📕 Ekspor PDF (template Excel)</button>
     </div>
+    <details class="lipat"><summary>📅 Ekspor rentang tanggal bebas</summary>
+      <div class="grid">
+        <label>Dari tanggal<input id="rentangDari" type="date" value="${r.senin}"></label>
+        <label>Sampai tanggal<input id="rentangSampai" type="date" value="${r.akhir}"></label>
+      </div>
+      <div class="ekspor-baris">
+        <button class="sekunder" onclick="eksporExcelRentang()">📗 Excel rentang ini</button>
+        <button class="sekunder" onclick="eksporPdfRentang()">📕 PDF rentang ini</button>
+      </div>
+    </details>
     ${r.sudahBayar
       ?`<button class="sekunder tombol-besar" onclick="if(confirm('Batalkan tanda sudah dibayar minggu ini? Potongan kasbon dikembalikan.')){batalkanBayar('${r.senin}');render();toast('Tanda dibayar dibatalkan')}">↩️ Batalkan tanda sudah dibayar</button>`
       :`<button class="tombol-besar" onclick="if(confirm('Tandai gajian minggu ini SUDAH DIBAYAR sebesar ${rp(r.total.bersih)}? Kasbon yang terpotong akan berkurang permanen.')){tandaiDibayar('${r.senin}');render();toast('Gajian minggu ini ditandai sudah dibayar')}">💵 Tandai sudah dibayar</button>`}
@@ -664,7 +814,7 @@ function render(){
 }
 /* fungsi global untuk onclick di HTML */
 if(typeof window!=="undefined"){
-Object.assign(window,{eksporExcel,eksporPdf,tandaiDibayar,batalkanBayar,
+Object.assign(window,{eksporExcel,eksporPdf,eksporExcelRentang,eksporPdfRentang,tandaiDibayar,batalkanBayar,
   seninDari,hariIni,tambahHari,pekerjaById,simpan});
 if(typeof window!=="undefined")window.tanggalAbsenSet=v=>{tanggalAbsen=v};
 /* tanggalAbsen & seninRekap dipakai onclick inline sebagai variabel global */
@@ -682,6 +832,6 @@ if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 if(typeof module!=="undefined"&&module.exports){
-  module.exports={pecahanDariJam,rekapMinggu,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
+  module.exports={pecahanDariJam,rekapMinggu,rekapRentang,buatXlsxRentang,daftarTanggal,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
     seninDari,tambahHari,zipStore,crc32,_setS:v=>{S=v},_getS:()=>S};
 }
