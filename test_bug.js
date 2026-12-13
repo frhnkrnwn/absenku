@@ -68,3 +68,15 @@ assert.strictEqual(app.kategoriDari(r).reduce((t,g)=>t+g.bersih,0),r.total.bersi
 assert.strictEqual(app.kelompokDari(r).reduce((t,g)=>t+g.bersih,0),r.total.bersih);
 
 console.log("TES BUG KASUS TEPI: SEMUA LULUS");
+
+// peran: tukang/kenek/pengawas kepisah, data lama tanpa peran ditebak dari bidang
+assert.strictEqual(app.peranDari({bidang:"Sipil"}),"Tukang");
+assert.strictEqual(app.peranDari({bidang:"Kenek Sipil"}),"Kenek");
+assert.strictEqual(app.peranDari({bidang:"Pengawas Lapangan"}),"Pengawas");
+assert.strictEqual(app.peranDari({bidang:"Sipil",peran:"Pengawas"}),"Pengawas");
+S=dasar();S.pekerja.push({id:"c",nama:"C",bidang:"Pengawas",upah:300000,peran:"Pengawas",aktif:true});
+S.absen=[abs("a","2026-12-07",1),abs("b","2026-12-07",1),{id:"x",pekerjaId:"c",tanggal:"2026-12-07",pecahan:1,lemburSore:0,lemburPagi:0,upahSnapshot:300000}];
+app._setS(S);
+const pg=app.peranGrupDari(app.rekapMinggu("2026-12-07"));
+assert.deepStrictEqual(pg.map(g=>g.nama+"="+g.bersih),["Tukang=200000","Kenek=100000","Pengawas=300000"]);
+console.log("TES PERAN LULUS");

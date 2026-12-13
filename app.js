@@ -87,6 +87,14 @@ function tanggalMinggu(senin){return[0,1,2,3,4,5,6].map(i=>tambahHari(senin,i))}
 
 /* ---------- hitungan inti ---------- */
 const pekerjaById=id=>S.pekerja.find(p=>p.id===id);
+const PERAN=["Tukang","Kenek","Pengawas","Lainnya"];
+function peranDari(org){
+  if(org.peran&&PERAN.includes(org.peran))return org.peran;
+  const b=(org.bidang||"").trim();
+  if(/^kenek\b/i.test(b))return"Kenek";
+  if(/pengawas|mandor|supervisor/i.test(b))return"Pengawas";
+  return"Tukang";
+}
 function absenDi(pekerjaId,tanggal){return S.absen.find(a=>a.pekerjaId===pekerjaId&&a.tanggal===tanggal)}
 function upahAbsen(a){ // pecahan x upah snapshot + lembur jam (upah/7 per jam, datar)
   const pec=+a.pecahan||0,upah=+a.upahSnapshot||0;
@@ -568,6 +576,63 @@ function tabelKategoriHtml(r){
     <td class="kanan">${rp(r.total.bersih)}</td></tr></tbody></table></div>`;
 }
 
+
+function peranGrupDari(r){
+  const grup=PERAN.map(nama=>({nama,baris:[]})).filter(g=>
+    r.baris.some(b=>peranDari(b.pekerja)===g.nama));
+  for(const b of r.baris)grup.find(g=>g.nama===peranDari(b.pekerja)).baris.push(b);
+  for(const g of grup){
+    g.totalHari=Math.round(g.baris.reduce((t,b)=>t+b.totalHari,0)*100)/100;
+    g.lemburSore=Math.round(g.baris.reduce((t,b)=>t+b.lemburSore,0)*100)/100;
+    g.lemburPagi=Math.round(g.baris.reduce((t,b)=>t+b.lemburPagi,0)*100)/100;
+    g.grandTotalHari=Math.round(g.baris.reduce((t,b)=>t+b.grandTotalHari,0)*100)/100;
+    g.hak=g.baris.reduce((t,b)=>t+b.hak,0);
+    g.potongKasbon=g.baris.reduce((t,b)=>t+b.potongKasbon,0);
+    g.bersih=g.baris.reduce((t,b)=>t+b.bersih,0);
+  }
+  return grup;
+}
+function barisExcelPeran(r){
+  const kop=kopRekap(r);
+  const baris=[[{v:kop.judul,s:ST.judul}],[{v:kop.sub,s:ST.subjudul}],[],
+    ["Peran","Nama","Bidang","Total Hari","Lembur Sore","Lembur Pagi","Grand Total",
+     "Upah / Hari","Total Upah","Potong Kasbon","Diterima"].map(h=>({v:h,s:ST.header}))];
+  for(const g of peranGrupDari(r)){
+    for(const b of g.baris)baris.push([
+      {v:g.nama,s:ST.teks},{v:b.pekerja.nama,s:ST.nama},{v:b.pekerja.bidang||"-",s:ST.teks},
+      {v:b.totalHari,t:"n",s:ST.tengah},{v:b.lemburSore,t:"n",s:ST.tengah},
+      {v:b.lemburPagi,t:"n",s:ST.tengah},{v:b.grandTotalHari,t:"n",s:ST.tengah},
+      {v:b.pekerja.upah,t:"n",s:ST.uang},{v:b.hak,t:"n",s:ST.uang},
+      {v:b.potongKasbon,t:"n",s:ST.uang},{v:b.bersih,t:"n",s:ST.uangTebal}]);
+    baris.push([{v:"Subtotal "+g.nama+" ("+g.baris.length+" orang)",s:ST.totalTeks},
+      {v:"",s:ST.totalTeks},{v:"",s:ST.totalTeks},
+      {v:g.totalHari,t:"n",s:ST.totalTengah},{v:g.lemburSore,t:"n",s:ST.totalTengah},
+      {v:g.lemburPagi,t:"n",s:ST.totalTengah},{v:g.grandTotalHari,t:"n",s:ST.totalTengah},
+      {v:"",s:ST.totalTeks},{v:g.hak,t:"n",s:ST.totalUang},
+      {v:g.potongKasbon,t:"n",s:ST.totalUang},{v:g.bersih,t:"n",s:ST.totalUang}]);
+  }
+  return baris;
+}
+function tabelPeranHtml(r){
+  if(!r.baris.length)return`<p class="besar">Belum ada pekerja.</p>`;
+  const isi=peranGrupDari(r).map(g=>`
+    ${g.baris.map(b=>`<tr><td>${esc(g.nama)}</td><td class="nama">${esc(b.pekerja.nama)}</td>
+      <td>${esc(b.pekerja.bidang||"-")}</td><td>${fmtHari(b.totalHari)}</td>
+      <td>${fmtHari(b.lemburSore)}</td><td>${fmtHari(b.lemburPagi)}</td>
+      <td>${fmtHari(b.grandTotalHari)}</td><td class="kanan">${rp(b.pekerja.upah)}</td>
+      <td class="kanan">${rp(b.hak)}</td><td class="kanan">${rp(b.potongKasbon)}</td>
+      <td class="kanan"><strong>${rp(b.bersih)}</strong></td></tr>`).join("")}
+    <tr class="total"><td colspan="3">Subtotal ${esc(g.nama)} (${g.baris.length} orang)</td>
+      <td>${fmtHari(g.totalHari)}</td><td>${fmtHari(g.lemburSore)}</td>
+      <td>${fmtHari(g.lemburPagi)}</td><td>${fmtHari(g.grandTotalHari)}</td><td></td>
+      <td class="kanan">${rp(g.hak)}</td><td class="kanan">${rp(g.potongKasbon)}</td>
+      <td class="kanan">${rp(g.bersih)}</td></tr>`).join("");
+  return`<div class="tabel-geser"><table class="tabel-rekap"><thead><tr>
+    <th>Peran</th><th>Nama</th><th>Bidang</th><th>Total Hari</th><th>Lembur Sore</th>
+    <th>Lembur Pagi</th><th>Grand Total</th><th>Upah / Hari</th><th>Total Upah</th>
+    <th>Potong Kasbon</th><th>Diterima</th></tr></thead><tbody>${isi}</tbody></table></div>`;
+}
+
 function buatXlsx(senin){return buatXlsxDari(rekapMinggu(senin))}
 function buatXlsxRentang(dari,sampai){return buatXlsxDari(rekapRentang(dari,sampai))}
 function buatXlsxDari(r,mode){
@@ -575,6 +640,8 @@ function buatXlsxDari(r,mode){
   const tpl=barisExcelTemplate(r);
   const sheetTemplate=sheetXml(tpl.baris,{
     lebar:[26,13,15,11,11,11,18,18],gabung:tpl.gabung,tinggi:{0:26}});
+  const sheetPeran=sheetXml(barisExcelPeran(r),{
+    lebar:[14,26,18,12,14,14,13,15,16,16,17],gabung:["A1:K1","A2:K2"],bekuBaris:4,tinggi:{0:26,3:34}});
   const sheetKategori=sheetXml(barisExcelKategori(r),{
     lebar:[24,10,10,13,12,14,14,16,16,16,19],gabung:["A1:K1","A2:K2"],bekuBaris:4,tinggi:{0:26,3:40}});
   const sheetKelompok=sheetXml(barisExcelKelompok(r),{
@@ -589,16 +656,16 @@ function buatXlsxDari(r,mode){
   // ringkas: Ringkasan + Rincian + Kelompok | kelompok: Kelompok + Ringkasan + Rincian
   const sheetRingkasan=sheet2;
   const sheet1=mode==="ringkas"?sheetRingkasan:mode==="kelompok"?sheetKelompok
-    :mode==="kategori"?sheetKategori:sheetTemplate;
-  const sheet2isi=mode==="ringkas"||mode==="kategori"?sheetKelompok:sheetRingkasan;
-  const sheet3=mode==="kategori"?sheetRingkasan:sheetRincian;
+    :mode==="kategori"?sheetKategori:mode==="peran"?sheetPeran:sheetTemplate;
+  const sheet2isi=mode==="ringkas"||mode==="kategori"||mode==="peran"?sheetKelompok:sheetRingkasan;
+  const sheet3=mode==="kategori"||mode==="peran"?sheetRingkasan:sheetRincian;
   return zipStore([
     {nama:"[Content_Types].xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
     {nama:"_rels/.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
     {nama:"xl/workbook.xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${mode==="ringkas"?"Ringkasan":mode==="kelompok"?"Per Kelompok":mode==="kategori"?"Kategori Pemborong":"Absen"}" sheetId="1" r:id="rId1"/><sheet name="${mode==="ringkas"||mode==="kategori"?"Per Kelompok":"Ringkasan"}" sheetId="2" r:id="rId2"/><sheet name="${mode==="kategori"?"Ringkasan":"Rincian Harian"}" sheetId="3" r:id="rId3"/></sheets></workbook>`},
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${mode==="ringkas"?"Ringkasan":mode==="kelompok"?"Per Kelompok":mode==="kategori"?"Kategori Pemborong":mode==="peran"?"Per Peran":"Absen"}" sheetId="1" r:id="rId1"/><sheet name="${mode==="ringkas"||mode==="kategori"||mode==="peran"?"Per Kelompok":"Ringkasan"}" sheetId="2" r:id="rId2"/><sheet name="${mode==="kategori"||mode==="peran"?"Ringkasan":"Rincian Harian"}" sheetId="3" r:id="rId3"/></sheets></workbook>`},
     {nama:"xl/_rels/workbook.xml.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
     {nama:"xl/styles.xml",isi:stylesXml()},
@@ -639,8 +706,8 @@ function eksporPdf(senin){eksporPdfDari(rekapMinggu(senin))}
 function eksporPdfDari(r){
   if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
   const kop=kopRekap(r);
-  if(modeLaporan==="ringkas"||modeLaporan==="kelompok"||modeLaporan==="kategori"){
-    const isi=modeLaporan==="ringkas"?tabelRekapHtml(r):modeLaporan==="kategori"?tabelKategoriHtml(r):tabelKelompokHtml(r);
+  if(modeLaporan==="ringkas"||modeLaporan==="kelompok"||modeLaporan==="kategori"||modeLaporan==="peran"){
+    const isi=modeLaporan==="ringkas"?tabelRekapHtml(r):modeLaporan==="kategori"?tabelKategoriHtml(r):modeLaporan==="peran"?tabelPeranHtml(r):tabelKelompokHtml(r);
     $("#areaCetak").innerHTML=`<div class="kop"><h1>${esc(kop.judul)}</h1><p>${esc(kop.sub)}</p></div>
       ${isi}
       <div class="ttd"><div>Mengetahui / Mandor,<div class="garis">( ............................ )</div></div>
@@ -785,7 +852,7 @@ function kartuAbsenOrang(org,tanggal){
   return`<div class="kartu-orang status-${status[0]}">
     <div class="kepala-orang"><span class="avatar">${esc(org.nama.trim().charAt(0).toUpperCase()||"?")}</span>
     <div><div class="nama-orang">${esc(org.nama)}</div>
-    <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
+    <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
     <span class="badge-status badge-${status[0]}">${status[1]}</span></div></div>
     <div class="chip-baris">${chips}</div>
     <div class="baris-tombol">
@@ -826,10 +893,11 @@ function kartuAbsenOrang(org,tanggal){
 function vAbsen(){
   const semuaAktif=S.pekerja.filter(p=>p.aktif);
   const aktif=semuaAktif.filter(p=>{
-    const kenek=/kenek/i.test(p.bidang||"");
+    const kenek=peranDari(p)==="Kenek";
     const a=absenDi(p.id,tanggalAbsen);
-    if(filterAbsen==="tukang")return!kenek;
+    if(filterAbsen==="tukang")return peranDari(p)==="Tukang";
     if(filterAbsen==="kenek")return kenek;
+    if(filterAbsen==="pengawas")return peranDari(p)==="Pengawas";
     if(filterAbsen==="tidak-masuk")return a&&a.pecahan===0;
     if(filterAbsen==="belum")return!a;
     return true;});
@@ -854,7 +922,7 @@ function vAbsen(){
     <p class="label">Yang sudah diabsen tidak diubah tombol ini.</p>
     <div class="chip-baris" role="group" aria-label="Tampilkan">
       ${[["semua",`Semua (${semuaAktif.length})`],["belum",`Belum diabsen (${belumAbsen})`],
-         ["tidak-masuk","Tidak masuk"],["tukang","Tukang saja"],["kenek","Kenek saja"]]
+         ["tidak-masuk","Tidak masuk"],["tukang","Tukang saja"],["kenek","Kenek saja"],["pengawas","Pengawas saja"]]
         .map(([v,t])=>`<button class="chip ${filterAbsen===v?"aktif":""}"
           onclick="filterAbsen='${v}';render()">${t}</button>`).join("")}
     </div>`:""}
@@ -974,14 +1042,15 @@ function vRekap(){
     <div class="total-gajian"><span class="label-total">Total diterima semua pekerja</span>${rp(r.total.bersih)}</div>
     <label>Mode laporan</label>
     <div class="chip-baris">
-      ${[["ringkas","Ringkas (semua orang)"],["kelompok","Tukang & kenek pisah"],["kategori","Per pemborong (sipil/listrik/dll)"],["lengkap","Lengkap per hari"]]
+      ${[["ringkas","Ringkas (semua orang)"],["kelompok","Tukang & kenek pisah"],["kategori","Per pemborong (sipil/listrik/dll)"],["peran","Per peran (tukang/kenek/pengawas)"],["lengkap","Lengkap per hari"]]
         .map(([v,t])=>`<button class="chip ${modeLaporan===v?"aktif":""}"
           onclick="modeLaporan='${v}';render()">${t}</button>`).join("")}
     </div>
-    ${modeLaporan==="kelompok"?tabelKelompokHtml(r):modeLaporan==="kategori"?tabelKategoriHtml(r):tabelRekapHtml(r)}
+    ${modeLaporan==="kelompok"?tabelKelompokHtml(r):modeLaporan==="kategori"?tabelKategoriHtml(r):modeLaporan==="peran"?tabelPeranHtml(r):tabelRekapHtml(r)}
     <p class="label">${{ringkas:"Satu tabel semua orang: hari kerja, upah, potong kasbon, diterima.",
       kelompok:"Tukang dan kenek dipisah, ada subtotal masing-masing.",
       kategori:"Total per bidang pemborong, tukang+kenek digabung — ini yang dibayar ke pemborong.",
+      peran:"Dihitung per peran: tukang doang, kenek doang, pengawas doang, masing-masing ada subtotalnya.",
       lengkap:"Ekspor Excel/PDF berisi blok per orang per hari (jam masuk/pulang, harian, lembur sore/pagi). Di layar ditampilkan ringkasannya."}[modeLaporan]}</p>
     <p class="label">Kasbon dipotong otomatis dari yang paling lama, tidak melebihi upah minggu itu.
       Sisa kasbon lanjut ke minggu berikutnya.</p>
@@ -1035,6 +1104,13 @@ if(typeof window!=="undefined")window.tambahKasbon=()=>{
 function formPekerja(org){
   const edit=!!org;
   return`<div class="kartu"><h2>${edit?"Ubah pekerja":"Tambah pekerja"}</h2>
+  <label>Ini catatan untuk siapa? (pilih dulu)</label>
+  <div class="chip-baris" role="group" aria-label="Pilih peran">
+    ${PERAN.map(pr=>`<button type="button" class="chip chip-peran ${(org?peranDari(org):"Tukang")===pr?"aktif":""}"
+      onclick="document.querySelectorAll('.chip-peran').forEach(c=>c.classList.remove('aktif'));this.classList.add('aktif');document.getElementById('pkPeran').value='${pr}'"
+      data-peran="${pr}">${pr==="Tukang"?"👷":pr==="Kenek"?"🧑‍🔧":pr==="Pengawas"?"🦺":"👤"} ${pr}</button>`).join("")}
+  </div>
+  <input type="hidden" id="pkPeran" value="${org?peranDari(org):"Tukang"}">
   <label>Nama pekerja<input id="pkNama" value="${esc(org?org.nama:"")}" placeholder="Ketik nama orangnya"></label>
   <label>Bidang / jabatan (ketik sendiri, boleh kosong)
     <input id="pkBidang" value="${esc(org?org.bidang:"")}" placeholder="Ketik bidang/jabatannya sendiri"></label>
@@ -1047,13 +1123,13 @@ function formPekerja(org){
 }
 if(typeof window!=="undefined")window.simpanPekerja=id=>{
   const nama=$("#pkNama").value.trim(),bidang=$("#pkBidang").value.trim(),
-    upah=+$("#pkUpah").value||0;
+    upah=+$("#pkUpah").value||0,peran=$("#pkPeran").value||"Tukang";
   if(!nama){toast("Nama pekerja wajib diisi");return}
   if(upah<=0){toast("Upah per hari wajib diisi");return}
-  if(id){const org=pekerjaById(id);Object.assign(org,{nama,bidang,upah});editPekerjaId=null;
+  if(id){const org=pekerjaById(id);Object.assign(org,{nama,bidang,upah,peran});editPekerjaId=null;
     toast(`Tersimpan: ${nama}, upah ${rp(upah)}/hari (absen lama tetap pakai upah saat itu)`);}
-  else{S.pekerja.push({id:uid(),nama,bidang,upah,aktif:true});
-    toast(`Tersimpan: ${nama}${bidang?" ("+bidang+")":""}, upah ${rp(upah)}/hari`);}
+  else{S.pekerja.push({id:uid(),nama,bidang,upah,peran,aktif:true});
+    toast(`Tersimpan: ${nama} (${peran}${bidang?", "+bidang:""}), upah ${rp(upah)}/hari`);}
   simpan();render();
 };
 function vPekerja(){
@@ -1068,7 +1144,7 @@ function vPekerja(){
     return`<div class="kartu-orang">
       <div class="kepala-orang"><span class="avatar">${esc(org.nama.trim().charAt(0).toUpperCase()||"?")}</span>
       <div><div class="nama-orang">${esc(org.nama)} ${org.aktif?"":'<span class="badge">istirahat</span>'}</div>
-      <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div></div></div>
+      <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""} · upah <span class="rp">${rp(org.upah)}</span> per hari</div></div></div>
       <div class="label">Minggu ini: ${b?fmtHari(b.totalHari)+" hari · diterima "+rp(b.bersih):"0 hari"}</div>
       ${sisa?`<div class="label">Sisa kasbon: <span class="rp">${rp(sisa)}</span></div>`:""}
       <div class="baris-tombol">
@@ -1222,6 +1298,6 @@ if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 if(typeof module!=="undefined"&&module.exports){
-  module.exports={dataDemo,kelompokDari,kategoriDari,pecahanDariJam,rekapMinggu,rekapRentang,buatXlsxRentang,buatXlsxDari,daftarTanggal,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
+  module.exports={dataDemo,kelompokDari,kategoriDari,peranDari,peranGrupDari,pecahanDariJam,rekapMinggu,rekapRentang,buatXlsxRentang,buatXlsxDari,daftarTanggal,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
     seninDari,tambahHari,zipStore,crc32,_setS:v=>{S=v},_getS:()=>S};
 }
