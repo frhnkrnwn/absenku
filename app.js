@@ -18,12 +18,15 @@ let modeLaporan="lengkap"; // lengkap | ringkas | kelompok
 let filterAbsen="semua"; // semua | tukang | kenek | tidak-masuk | belum
 
 function bawaan(){return{pekerja:[],absen:[],kasbon:[],bayar:[],
-  set:{namaUsaha:"",hariGajian:6,tema:"terang",huruf:"normal",jamStandar:7}}}
+  set:{namaUsaha:"",hariGajian:6,tema:"terang",huruf:"normal",jamStandar:7,
+    aturanJam:{masuk:"08:00",pulang:"16:00",istirahat:1,
+      lemburSoreSampai:"22:00",lemburSoreHari:1,
+      lemburPagiDari:"02:00",lemburPagiHari:1}}}}
 function muat(){
   try{const raw=localStorage.getItem(KUNCI);if(!raw)return bawaan();
     const s=JSON.parse(raw);const b=bawaan();
     return{pekerja:s.pekerja||[],absen:s.absen||[],kasbon:s.kasbon||[],
-      bayar:s.bayar||[],set:{...b.set,...(s.set||{})}};}
+      bayar:s.bayar||[],set:{...b.set,...(s.set||{}),aturanJam:{...b.set.aturanJam,...((s.set||{}).aturanJam||{})}}};}
   catch(e){return bawaan()}
 }
 function simpan(){
@@ -98,16 +101,47 @@ function upahAbsen(a){ // pecahan x upah snapshot + lembur jam (upah/7 per jam, 
 /* Jam masuk-keluar -> pecahan hari. Standar 1 hari = jamStandar (bawaan 7 jam,
    sama seperti BangunKu), dibulatkan per seperempat hari, maks 2 hari.
    Keluar lebih kecil dari masuk = lewat tengah malam. */
-function pecahanDariJam(jamMasuk,jamKeluar,istirahatJam=0,jamStandar=7){
-  const keMenit=j=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(j||""));
-    return m?(+m[1])*60+(+m[2]):null};
-  const masuk=keMenit(jamMasuk),keluar0=keMenit(jamKeluar);
+function keMenitJam(j){const m=/^(\d{1,2}):(\d{2})$/.exec(String(j||""));
+  return m?(+m[1])*60+(+m[2]):null}
+const bulatSeperempat=n=>Math.round(n*4)/4;
+/* Aturan jam (diatur di Lainnya): masuk standar-pulang standar = 1 hari
+   (bawaan 08.00-16.00 istirahat 1 jam). Kerja lanjut sampai jam lembur sore
+   (bawaan 22.00) = lembur sore penuh +1 hari, total 2 hari. Di tengah-tengah
+   kehitung proporsional per seperempat. Masuk lebih pagi dari jam standar
+   sampai jam lembur pagi (bawaan 02.00) = lembur pagi penuh +1 hari. */
+function pecahanDariJam(jamMasuk,jamKeluar,istirahatJam=0,jamStandar=7,aturan){
+  const masuk=keMenitJam(jamMasuk),keluar0=keMenitJam(jamKeluar);
   if(masuk==null||keluar0==null)return null;
   let keluar=keluar0;if(keluar<=masuk)keluar+=24*60;
   const bersihJam=Math.max(0,(keluar-masuk)/60-(+istirahatJam||0));
   const standar=+jamStandar>0?+jamStandar:7;
-  const pecahan=Math.min(2,Math.round(bersihJam/standar*4)/4);
-  return{jamBersih:Math.round(bersihJam*100)/100,pecahan,jamStandar:standar};
+  if(!aturan){
+    return{jamBersih:Math.round(bersihJam*100)/100,
+      pecahan:Math.min(2,bulatSeperempat(bersihJam/standar)),
+      lemburSore:0,lemburPagi:0,jamStandar:standar};
+  }
+  const mStd=keMenitJam(aturan.masuk)??480;
+  let pStd=keMenitJam(aturan.pulang)??960;if(pStd<=mStd)pStd+=24*60;
+  let soreSampai=keMenitJam(aturan.lemburSoreSampai)??1320;
+  if(soreSampai<=pStd)soreSampai+=24*60;
+  const pagiDari=keMenitJam(aturan.lemburPagiDari)??120;
+  const durasiStandar=Math.max(1,(pStd-mStd)/60-(+aturan.istirahat||0));
+  // harian: porsi jam standar yang dikerjakan
+  const kerjaStandar=Math.max(0,(Math.min(keluar,pStd)-Math.max(masuk,mStd))/60
+    -(masuk<=mStd&&keluar>=pStd?(+aturan.istirahat||0):0));
+  const pecahan=Math.min(1,bulatSeperempat(kerjaStandar/durasiStandar));
+  // lembur sore: sesudah jam pulang standar sampai batas lembur sore
+  const menitSore=Math.max(0,Math.min(keluar,soreSampai)-Math.max(masuk,pStd));
+  const jendelaSore=Math.max(1,soreSampai-pStd);
+  const lemburSore=bulatSeperempat(Math.min(1,menitSore/jendelaSore)
+    *(+aturan.lemburSoreHari||0));
+  // lembur pagi: masuk sebelum jam standar, dari batas lembur pagi
+  const menitPagi=masuk<mStd?Math.max(0,mStd-Math.max(masuk,pagiDari)):0;
+  const jendelaPagi=Math.max(1,mStd-pagiDari);
+  const lemburPagi=bulatSeperempat(Math.min(1,menitPagi/jendelaPagi)
+    *(+aturan.lemburPagiHari||0));
+  return{jamBersih:Math.round(bersihJam*100)/100,pecahan,lemburSore,lemburPagi,
+    jamStandar:standar,totalHari:Math.round((pecahan+lemburSore+lemburPagi)*100)/100};
 }
 function kasbonSisa(pekerjaId,sampaiTanggal){
   return S.kasbon.filter(k=>k.pekerjaId===pekerjaId&&k.sisa>0&&(!sampaiTanggal||k.tanggal<=sampaiTanggal))
@@ -765,9 +799,11 @@ function kartuAbsenOrang(org,tanggal){
     <label>Istirahat (jam)<input type="number" inputmode="decimal" min="0" step="0.5"
       value="${a?a.istirahatJam??"":""}" placeholder="mis. 1"
       onchange="ubahJamOrang('${org.id}','${tanggal}','istirahatJam',this.value)"></label>
-    ${a&&a.jamMasuk&&a.jamKeluar?`<p class="label">Kerja bersih ${fmtHari(pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar).jamBersih)} jam
-      = ${fmtHari(pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar).pecahan)} hari
-      (1 hari = ${fmtHari(S.set.jamStandar||7)} jam). Ketuk tombol hari di atas kalau mau ubah manual.</p>`:""}
+    ${a&&a.jamMasuk&&a.jamKeluar?(()=>{const h=pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar,S.set.aturanJam);
+      return`<p class="label">Aturan jam: ${esc(S.set.aturanJam.masuk)}–${esc(S.set.aturanJam.pulang)} = 1 hari,
+      lanjut s/d ${esc(S.set.aturanJam.lemburSoreSampai)} = lembur sore +${fmtHari(S.set.aturanJam.lemburSoreHari)} hari.
+      Hasil: harian ${fmtHari(h.pecahan)} + sore ${fmtHari(h.lemburSore)} + pagi ${fmtHari(h.lemburPagi)}
+      = <strong>${fmtHari(h.totalHari)} hari</strong>. Ketuk tombol hari / ubah lembur kalau mau manual.</p>`})():""}
     ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>
     <div class="grid">
       <label>Lembur masuk sore (hari)
@@ -835,10 +871,10 @@ if(typeof window!=="undefined")window.ubahJam=(id,field,nilai)=>{
   a[field]=field==="istirahatJam"?Math.max(0,+nilai||0):nilai;
   const org=pekerjaById(a.pekerjaId);
   if(a.jamMasuk&&a.jamKeluar){
-    const h=pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar);
-    if(h){a.pecahan=h.pecahan;if(h.pecahan>1||h.pecahan===0)a.lemburJam=0;
+    const h=pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar,S.set.aturanJam);
+    if(h){a.pecahan=h.pecahan;a.lemburSore=h.lemburSore;a.lemburPagi=h.lemburPagi;a.lemburJam=0;
       simpan();render();
-      toast(`${org?org.nama:""}: ${a.jamMasuk}–${a.jamKeluar} = ${fmtHari(h.jamBersih)} jam bersih = ${fmtHari(h.pecahan)} hari — ${rp(upahAbsen(a).total)}`);
+      toast(`${org?org.nama:""}: ${a.jamMasuk}–${a.jamKeluar} = harian ${fmtHari(h.pecahan)} + lembur sore ${fmtHari(h.lemburSore)} + pagi ${fmtHari(h.lemburPagi)} = ${fmtHari(h.totalHari)} hari — ${rp(upahAbsen(a).total)}`);
       return;}
   }
   simpan();render();
@@ -855,7 +891,7 @@ if(typeof window!=="undefined")if(typeof window!=="undefined")window.jamSekarang
   const jam=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
   window.ubahJamOrang(pekerjaId,tanggal,field,jam);
 };
-window.ubahLemburHari=(id,field,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
+if(typeof window!=="undefined")window.ubahLemburHari=(id,field,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
   a[field]=Math.max(0,+nilai||0);simpan();render()};
 if(typeof window!=="undefined")window.ubahCatatanAbsen=(id,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
   a.catatan=nilai;simpan();toast("Catatan tersimpan")};
@@ -1049,6 +1085,22 @@ function vLainnya(){
     <label>Jam kerja standar 1 hari (buat hitung jam masuk–keluar)
       <input id="setJamStandar" type="number" inputmode="decimal" min="1" step="0.5"
         value="${S.set.jamStandar||7}"></label>
+    <h3>Aturan jam kerja</h3>
+    <div class="grid">
+      <label>Jam masuk standar<input id="aturMasuk" type="time" value="${esc(S.set.aturanJam.masuk)}"></label>
+      <label>Jam pulang standar (= 1 hari)<input id="aturPulang" type="time" value="${esc(S.set.aturanJam.pulang)}"></label>
+    </div>
+    <label>Istirahat bawaan (jam)<input id="aturIstirahat" type="number" inputmode="decimal" min="0" step="0.5" value="${S.set.aturanJam.istirahat}"></label>
+    <div class="grid">
+      <label>Lembur sore sampai jam<input id="aturSoreSampai" type="time" value="${esc(S.set.aturanJam.lemburSoreSampai)}"></label>
+      <label>Lembur sore penuh = berapa hari<input id="aturSoreHari" type="number" inputmode="decimal" min="0" step="0.5" value="${S.set.aturanJam.lemburSoreHari}"></label>
+    </div>
+    <div class="grid">
+      <label>Lembur pagi dari jam<input id="aturPagiDari" type="time" value="${esc(S.set.aturanJam.lemburPagiDari)}"></label>
+      <label>Lembur pagi penuh = berapa hari<input id="aturPagiHari" type="number" inputmode="decimal" min="0" step="0.5" value="${S.set.aturanJam.lemburPagiHari}"></label>
+    </div>
+    <p class="label">Contoh bawaan: 08.00–16.00 = 1 hari. Lanjut 16.00–22.00 = lembur sore +1 hari, total 2 hari.
+    Pulang 19.00 = lembur sore 0,5, total 1,5 hari.</p>
     <label>Tampilan
       <select id="setTema">
         <option value="terang" ${S.set.tema==="terang"?"selected":""}>Terang</option>
@@ -1088,6 +1140,12 @@ if(typeof window!=="undefined")window.simpanPengaturan=()=>{
   S.set.hariGajian=+$("#setGajian").value;
   S.set.tema=$("#setTema").value;S.set.huruf=$("#setHuruf").value;
   S.set.jamStandar=Math.max(1,+$("#setJamStandar").value||7);
+  S.set.aturanJam={masuk:$("#aturMasuk").value||"08:00",pulang:$("#aturPulang").value||"16:00",
+    istirahat:Math.max(0,+$("#aturIstirahat").value||0),
+    lemburSoreSampai:$("#aturSoreSampai").value||"22:00",
+    lemburSoreHari:Math.max(0,+$("#aturSoreHari").value||0),
+    lemburPagiDari:$("#aturPagiDari").value||"02:00",
+    lemburPagiHari:Math.max(0,+$("#aturPagiHari").value||0)};
   simpan();terapkanTema();render();toast("Pengaturan tersimpan");
 };
 if(typeof window!=="undefined")if(typeof window!=="undefined")window.isiDemo=()=>{

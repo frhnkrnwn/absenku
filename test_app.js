@@ -66,7 +66,7 @@ fs.writeFileSync("/tmp/rekap-tes.xlsx",xlsx);
 console.log("SEMUA TES LULUS");
 
 // jam masuk-keluar -> pecahan
-assert.deepStrictEqual(app.pecahanDariJam("08:00","16:00",1,7),{jamBersih:7,pecahan:1,jamStandar:7});
+assert.deepStrictEqual(app.pecahanDariJam("08:00","16:00",1,7),{jamBersih:7,pecahan:1,lemburSore:0,lemburPagi:0,jamStandar:7});
 assert.strictEqual(app.pecahanDariJam("08:00","12:00",0,7).pecahan,0.5); // 4 jam -> 0,57 -> 0,5
 assert.strictEqual(app.pecahanDariJam("08:00","20:00",1,7).pecahan,1.5); // 11 jam bersih
 assert.strictEqual(app.pecahanDariJam("22:00","06:00",1,7).pecahan,1);   // lewat tengah malam
@@ -90,3 +90,16 @@ const kat=app.kategoriDari(rd);
 assert.deepStrictEqual(kat.map(g=>g.nama+"="+g.tukang+"+"+g.kenek+"="+g.bersih),
   ["Sipil=6+2=9112500","Listrik=2+1=3980000","Plafon=5+1=13050000"]);
 console.log("TES KATEGORI PEMBORONG LULUS");
+
+// aturan jam: 08-16 = 1 hari, 16-22 lembur sore +1 (total 2)
+const aturan={masuk:"08:00",pulang:"16:00",istirahat:1,lemburSoreSampai:"22:00",
+  lemburSoreHari:1,lemburPagiDari:"02:00",lemburPagiHari:1};
+assert.deepStrictEqual(
+  (({pecahan,lemburSore,lemburPagi,totalHari})=>({pecahan,lemburSore,lemburPagi,totalHari}))
+  (app.pecahanDariJam("08:00","16:00",1,7,aturan)),
+  {pecahan:1,lemburSore:0,lemburPagi:0,totalHari:1});
+assert.strictEqual(app.pecahanDariJam("08:00","22:00",1,7,aturan).totalHari,2);
+assert.strictEqual(app.pecahanDariJam("08:00","19:00",1,7,aturan).totalHari,1.5);
+assert.strictEqual(app.pecahanDariJam("08:00","12:00",0,7,aturan).pecahan,0.5);
+assert.strictEqual(app.pecahanDariJam("05:00","16:00",1,7,aturan).totalHari,1.5);
+console.log("TES ATURAN JAM LULUS");
