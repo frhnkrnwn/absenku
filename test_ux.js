@@ -52,7 +52,7 @@ assert.strictEqual(h.massal.total,h.massal.aktif,"semua aktif harus terabsen ses
 assert.strictEqual(h.kunci,"absenku-v1");
 assert.strictEqual(h.bentukS,"absen,bayar,kasbon,pekerja,set","bentuk S berubah!");
 // tugas 78: peran kebaca tanpa geser tabel, filter berangka, form jelas
-assert.ok(h.beranda.includes("Gajian per peran minggu ini"),"ringkasan peran Beranda hilang");
+assert.ok(h.beranda.includes("Rincian per peran"),"ringkasan peran Beranda hilang");
 assert.ok(h.beranda.includes("Pengawas saja (1 orang)"),"pengawas demo tidak tampil di Beranda");
 assert.ok(h.mode.peran.includes("daftar-rekap"),"daftar ringkas Rekap hilang");
 assert.ok(h.mode.peran.includes("Pengawas <span>1 orang"),"grup pengawas Rekap hilang");

@@ -858,32 +858,24 @@ function vBeranda(){
   const senin=seninDari(hariIni()),r=rekapMinggu(senin);
   const aktif=S.pekerja.filter(p=>p.aktif);
   const hariIniAbsen=aktif.map(p=>absenDi(p.id,hariIni())).filter(Boolean);
-  const masukHariIni=hariIniAbsen.filter(a=>a.pecahan>0).length;
-  const sisaKasbon=S.kasbon.filter(k=>k.sisa>0).reduce((t,k)=>t+k.sisa,0);
+  const sisa=aktif.length-hariIniAbsen.length;
+  if(!aktif.length)return`<h1>AbsenKu</h1>
+  <div class="kartu kosong">
+    <p class="besar"><strong>Mulai dari tambah pekerja.</strong><br>
+    Pilih perannya (tukang, kenek, pengawas), isi nama dan upah per hari.
+    Sesudah itu absen dan rekap gajian jalan sendiri.</p>
+    <button class="tombol-besar" onclick="keView('pekerja')">➕ Tambah pekerja</button>
+    <button class="sekunder tombol-besar" onclick="isiDemo()">Lihat contoh demo dulu</button>
+  </div>`;
   return`<h1>Beranda</h1>
   <div class="kartu">
-    <div class="label">Minggu ini · ${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)}</div>
-    <div class="total-gajian"><span class="label-total">Total gajian minggu ini${r.sudahBayar?" (sudah dibayar)":""}</span>${rp(r.total.bersih)}</div>
-    <div class="label-nilai"><span>Pekerja aktif</span><span class="nilai">${aktif.length} orang</span></div>
-    <div class="label-nilai"><span>Sudah absen hari ini</span><span class="nilai">${masukHariIni} masuk / ${aktif.length}</span></div>
-    <div class="label-nilai"><span>Total hari kerja minggu ini</span><span class="nilai">${fmtHari(r.total.totalHari)} hari</span></div>
-    <div class="label-nilai"><span>Sisa kasbon semua</span><span class="nilai">${rp(sisaKasbon)}</span></div>
-    <div class="label-nilai"><span>Gajian</span><span class="nilai">hari ${HARI[S.set.hariGajian]}</span></div>
-    ${aktif.length?`<p class="label"><strong>Gajian per peran minggu ini</strong> — tukang doang, kenek doang, pengawas doang:</p>
-    ${ringkasanPeranHtml(r)}`:""}
+    <div class="label">Gajian minggu ini · ${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)}${r.sudahBayar?" · sudah dibayar":""}</div>
+    <div class="total-gajian">${rp(r.total.bersih)}</div>
+    <div class="label">${aktif.length} pekerja · ${sisa?sisa+" orang belum diabsen hari ini":"semua sudah diabsen hari ini"}</div>
+    <details class="lipat"><summary>Rincian per peran</summary>${ringkasanPeranHtml(r)}</details>
   </div>
-  <button class="tombol-besar" onclick="keView('absen')">🗓️ Absen hari ini${aktif.length&&hariIniAbsen.length<aktif.length?` — sisa ${aktif.length-hariIniAbsen.length} orang belum`:""}</button>
-  <button class="tombol-besar sekunder" onclick="keView('rekap')">🧾 Rekap & ekspor laporan</button>
-  <div class="menu-besar">
-    <button onclick="keView('pekerja')">👷<span>Pekerja</span></button>
-    <button onclick="eksporExcel('${senin}')">📗<span>Excel</span></button>
-    <button onclick="eksporPdf('${senin}')">📕<span>PDF</span></button>
-  </div>
-  ${aktif.length?"":`<div class="kartu"><p class="besar"><strong>Belum ada pekerja.</strong>
-    Tambah pekerja dulu — nama, bidang/jabatan ketik sendiri, dan upah per hari.
-    Sesudah itu absen harian dan rekap mingguan jalan otomatis.</p>
-    <button class="tombol-besar" onclick="keView('pekerja')">➕ Tambah pekerja pertama</button>
-    <button class="sekunder tombol-besar" onclick="isiDemo()">👥 Isi data demo 18 orang</button></div>`}`;
+  <button class="tombol-besar" onclick="keView('absen')">🗓️ Absen hari ini${sisa?" — sisa "+sisa+" orang":""}</button>
+  <button class="tombol-besar sekunder" onclick="keView('rekap')">🧾 Rekap & ekspor</button>`;
 }
 
 function kartuAbsenOrang(org,tanggal){
@@ -1127,7 +1119,7 @@ function vRekap(){
     <label>Atau pilih tanggal apa pun di minggu yang dicari
       <input type="date" value="${seninRekap}" onchange="seninRekap=seninDari(this.value);render()"></label>
     <div class="total-gajian"><span class="label-total">Total diterima semua pekerja</span>${rp(r.total.bersih)}</div>
-    <label>Mode laporan</label>
+    <details class="lipat"><summary>Mode laporan: ${{ringkas:"Ringkas",kelompok:"Per bidang",kategori:"Per pemborong",peran:"Per peran",lengkap:"Lengkap per hari"}[modeLaporan]}</summary>
     <div class="chip-baris">
       ${[["ringkas","Ringkas (semua orang)"],["peran","🦺 Per peran (tukang/kenek/pengawas)"],["kelompok","Per bidang persis (kenek pisah)"],["kategori","Per pemborong (sipil/listrik/dll)"],["lengkap","Lengkap per hari"]]
         .map(([v,t])=>`<button class="chip chip-mode ${modeLaporan===v?"aktif":""}" aria-pressed="${modeLaporan===v}"

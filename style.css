@@ -359,3 +359,15 @@ body.tema-gelap .peran-angka{color:#fafafa}
 /* toast: kotak kecil di atas tabbar, bukan lingkaran menutupi layar */
 #toast{border-radius:16px;width:calc(100% - 32px);max-width:560px;
  bottom:calc(96px + env(safe-area-inset-bottom));font-size:17px;padding:12px 16px}
+
+/* sederhana: satu fokus per layar */
+.brand small{display:none}
+.topbar{padding:12px 16px}
+h1{font-size:24px;margin:4px 0 14px}
+.kartu{padding:18px;margin-bottom:14px}
+.kartu.kosong{padding:24px 20px}
+.kartu.kosong .besar{font-size:19px;line-height:1.55;margin-top:0}
+.total-gajian{font-size:36px;margin:6px 0}
+.tombol-besar{padding:17px;font-size:19px;margin-bottom:10px}
+details.lipat>summary{padding:12px 2px;font-size:17px;font-weight:650;cursor:pointer}
+.tabbar button{font-size:14px;padding:8px 2px}
