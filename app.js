@@ -7,7 +7,7 @@ const KUNCI="absenku-v1";
 const HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 const HARI_SINGKAT=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
 const BULAN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
-const PECAHAN=[0,0.5,1,1.5,2];
+const PECAHAN=[1,0,0.5,1.5,2]; // urutan tampil: paling sering dipakai di depan
 
 let S=muat();
 let view="beranda";
@@ -761,7 +761,7 @@ function vBeranda(){
     <div class="label-nilai"><span>Sisa kasbon semua</span><span class="nilai">${rp(sisaKasbon)}</span></div>
     <div class="label-nilai"><span>Gajian</span><span class="nilai">hari ${HARI[S.set.hariGajian]}</span></div>
   </div>
-  <button class="tombol-besar" onclick="keView('absen')">🗓️ Absen hari ini</button>
+  <button class="tombol-besar" onclick="keView('absen')">🗓️ Absen hari ini${aktif.length&&hariIniAbsen.length<aktif.length?` — sisa ${aktif.length-hariIniAbsen.length} orang belum`:""}</button>
   <button class="tombol-besar sekunder" onclick="keView('rekap')">🧾 Rekap & ekspor laporan</button>
   <div class="menu-besar">
     <button onclick="keView('pekerja')">👷<span>Pekerja</span></button>
@@ -781,10 +781,12 @@ function kartuAbsenOrang(org,tanggal){
   const h=a?upahAbsen(a):null;
   const chips=PECAHAN.map(p=>`<button class="chip ${pec===p?"aktif":""}"
     onclick="ketukPecahan('${org.id}','${tanggal}',${p})">${p===0?"Tidak masuk":fmtHari(p)+" hari"}</button>`).join("");
-  return`<div class="kartu-orang">
+  const status=!a?["belum","⚪ Belum diabsen"]:pec===0?["tidak","❌ Tidak masuk"]:["sudah","✅ Sudah diabsen"];
+  return`<div class="kartu-orang status-${status[0]}">
     <div class="kepala-orang"><span class="avatar">${esc(org.nama.trim().charAt(0).toUpperCase()||"?")}</span>
     <div><div class="nama-orang">${esc(org.nama)}</div>
-    <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div></div></div>
+    <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
+    <span class="badge-status badge-${status[0]}">${status[1]}</span></div></div>
     <div class="chip-baris">${chips}</div>
     <div class="baris-tombol">
       <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamMasuk')">🟢 Masuk sekarang${a&&a.jamMasuk?" ("+esc(a.jamMasuk)+")":""}</button>
@@ -831,7 +833,9 @@ function vAbsen(){
     if(filterAbsen==="tidak-masuk")return a&&a.pecahan===0;
     if(filterAbsen==="belum")return!a;
     return true;});
-  const semuaMasuk=semuaAktif.length&&semuaAktif.every(p=>{const a=absenDi(p.id,tanggalAbsen);return a&&a.pecahan===1});
+  const sudahAbsen=semuaAktif.filter(p=>absenDi(p.id,tanggalAbsen)).length;
+  const belumAbsen=semuaAktif.length-sudahAbsen;
+  const semuaMasuk=semuaAktif.length&&belumAbsen===0;
   return`<h1>Absen</h1>
   <div class="kartu">
     <label>Tanggal absen
@@ -842,16 +846,18 @@ function vAbsen(){
       <button class="sekunder" onclick="tanggalAbsen=hariIni();render()">Hari ini</button>
       <button class="sekunder" onclick="tanggalAbsen=tambahHari(tanggalAbsen,1);render()">Besok ▶</button>
     </div>
-    ${semuaAktif.length?`<button class="tombol-besar" onclick="absenSemuaSatuHari()" ${semuaMasuk?"disabled":""}>
-      ✅ Semua masuk 1 hari</button>
-    <label>Tampilkan
-      <select onchange="filterAbsen=this.value;render()">
-        <option value="semua" ${filterAbsen==="semua"?"selected":""}>Semua (${semuaAktif.length} orang)</option>
-        <option value="tukang" ${filterAbsen==="tukang"?"selected":""}>Tukang saja</option>
-        <option value="kenek" ${filterAbsen==="kenek"?"selected":""}>Kenek saja</option>
-        <option value="tidak-masuk" ${filterAbsen==="tidak-masuk"?"selected":""}>Tidak masuk hari ini</option>
-        <option value="belum" ${filterAbsen==="belum"?"selected":""}>Belum diabsen</option>
-      </select></label>`:""}
+    ${semuaAktif.length?`<div class="progres-absen" role="status">
+      <strong>${belumAbsen?`Sudah diabsen ${sudahAbsen} dari ${semuaAktif.length} orang — sisa ${belumAbsen} lagi`:`✅ Semua ${semuaAktif.length} orang sudah diabsen`}</strong>
+      <div class="progres-jalur"><span style="width:${semuaAktif.length?Math.round(sudahAbsen/semuaAktif.length*100):0}%"></span></div></div>
+    <button class="tombol-besar" onclick="absenSemuaSatuHari()" ${semuaMasuk?"disabled":""}>
+      ✅ Yang belum diabsen: isi masuk 1 hari semua</button>
+    <p class="label">Yang sudah diabsen tidak diubah tombol ini.</p>
+    <div class="chip-baris" role="group" aria-label="Tampilkan">
+      ${[["semua",`Semua (${semuaAktif.length})`],["belum",`Belum diabsen (${belumAbsen})`],
+         ["tidak-masuk","Tidak masuk"],["tukang","Tukang saja"],["kenek","Kenek saja"]]
+        .map(([v,t])=>`<button class="chip ${filterAbsen===v?"aktif":""}"
+          onclick="filterAbsen='${v}';render()">${t}</button>`).join("")}
+    </div>`:""}
   </div>
   ${aktif.length?aktif.map(p=>kartuAbsenOrang(p,tanggalAbsen)).join("")
     :semuaAktif.length?`<div class="kartu"><p class="besar">Tidak ada orang di filter ini untuk tanggal tersebut.</p></div>`
@@ -898,12 +904,13 @@ if(typeof window!=="undefined")window.ubahLemburHari=(id,field,nilai)=>{const a=
 if(typeof window!=="undefined")window.ubahCatatanAbsen=(id,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
   a.catatan=nilai;simpan();toast("Catatan tersimpan")};
 if(typeof window!=="undefined")window.absenSemuaSatuHari=()=>{
+  let diisi=0;
   for(const org of S.pekerja.filter(p=>p.aktif)){
-    let a=absenDi(org.id,tanggalAbsen);
-    if(a){a.pecahan=1}else S.absen.push({id:uid(),pekerjaId:org.id,tanggal:tanggalAbsen,
-      pecahan:1,lemburJam:0,upahSnapshot:org.upah,catatan:""});
+    if(absenDi(org.id,tanggalAbsen))continue; // yang sudah diabsen jangan ditimpa
+    S.absen.push({id:uid(),pekerjaId:org.id,tanggal:tanggalAbsen,
+      pecahan:1,lemburJam:0,upahSnapshot:org.upah,catatan:""});diisi++;
   }
-  simpan();render();toast("Semua pekerja aktif diabsen 1 hari")};
+  simpan();render();toast(diisi?diisi+" orang diisi masuk 1 hari":"Semua sudah diabsen, tidak ada yang diubah")};
 
 function tabelRekapHtml(r){
   if(!r.baris.length)return`<p class="besar">Belum ada pekerja. Tambah pekerja dulu, rekapnya otomatis terisi.</p>`;
@@ -967,19 +974,21 @@ function vRekap(){
     <div class="total-gajian"><span class="label-total">Total diterima semua pekerja</span>${rp(r.total.bersih)}</div>
     <label>Mode laporan</label>
     <div class="chip-baris">
-      ${[["ringkas","Ringkas"],["kelompok","Per Kelompok"],["kategori","Kategori Pemborong"],["lengkap","Lengkap"]]
+      ${[["ringkas","Ringkas (semua orang)"],["kelompok","Tukang & kenek pisah"],["kategori","Per pemborong (sipil/listrik/dll)"],["lengkap","Lengkap per hari"]]
         .map(([v,t])=>`<button class="chip ${modeLaporan===v?"aktif":""}"
           onclick="modeLaporan='${v}';render()">${t}</button>`).join("")}
     </div>
     ${modeLaporan==="kelompok"?tabelKelompokHtml(r):modeLaporan==="kategori"?tabelKategoriHtml(r):tabelRekapHtml(r)}
-    ${modeLaporan==="lengkap"?`<p class="label">Mode lengkap: ekspor Excel/PDF berisi blok per orang per hari (jam masuk/pulang, harian, lembur sore/pagi). Di layar ditampilkan ringkasannya.</p>`:""}
+    <p class="label">${{ringkas:"Satu tabel semua orang: hari kerja, upah, potong kasbon, diterima.",
+      kelompok:"Tukang dan kenek dipisah, ada subtotal masing-masing.",
+      kategori:"Total per bidang pemborong, tukang+kenek digabung — ini yang dibayar ke pemborong.",
+      lengkap:"Ekspor Excel/PDF berisi blok per orang per hari (jam masuk/pulang, harian, lembur sore/pagi). Di layar ditampilkan ringkasannya."}[modeLaporan]}</p>
     <p class="label">Kasbon dipotong otomatis dari yang paling lama, tidak melebihi upah minggu itu.
       Sisa kasbon lanjut ke minggu berikutnya.</p>
     <div class="ekspor-baris">
       <button onclick="eksporExcel('${r.senin}')">📗 Ekspor Excel (.xlsx)</button>
       <button onclick="eksporPdf('${r.senin}')">📕 Ekspor PDF (template Excel)</button>
     </div>
-    ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>`:""}
     <details class="lipat"><summary>📅 Ekspor rentang tanggal bebas</summary>
       <div class="grid">
         <label>Dari tanggal<input id="rentangDari" type="date" value="${r.senin}"></label>
@@ -1000,12 +1009,12 @@ function vKasbon(){
   const daftar=[...S.kasbon].sort((a,b)=>a.tanggal<b.tanggal?1:-1);
   const aktif=S.pekerja;
   return`<div class="kartu"><h2>Kasbon</h2>
-  ${aktif.length?`<label>Pekerja
+  ${aktif.length?`<details class="lipat"><summary>➕ Catat kasbon baru</summary><label>Pekerja
     <select id="kbPekerja">${aktif.map(p=>`<option value="${p.id}">${esc(p.nama)}${p.bidang?" — "+esc(p.bidang):""}</option>`).join("")}</select></label>
   <label>Jumlah kasbon (Rp)<input id="kbJumlah" type="number" inputmode="numeric" min="0" placeholder="mis. 200000"></label>
   <label>Tanggal<input id="kbTanggal" type="date" value="${hariIni()}"></label>
   <label>Catatan (boleh kosong)<input id="kbCatatan" placeholder="mis. buat berobat"></label>
-  <button class="tombol-besar" onclick="tambahKasbon()">➕ Catat kasbon</button>`
+  <button class="tombol-besar" onclick="tambahKasbon()">➕ Catat kasbon</button></details>`
   :`<p class="besar">Tambah pekerja dulu sebelum mencatat kasbon.</p>`}
   ${daftar.length?daftar.map(k=>{const org=pekerjaById(k.pekerjaId);
     return`<div class="riwayat-kartu"><div><strong>${esc(org?org.nama:"(pekerja dihapus)")}</strong>
@@ -1051,7 +1060,8 @@ function vPekerja(){
   const sedangEdit=editPekerjaId?pekerjaById(editPekerjaId):null;
   const senin=seninDari(hariIni()),r=rekapMinggu(senin);
   return`<h1>Pekerja</h1>
-  ${formPekerja(sedangEdit)}
+  ${sedangEdit||!S.pekerja.length?formPekerja(sedangEdit)
+    :`<details class="lipat kartu"><summary>➕ Tambah pekerja baru</summary>${formPekerja(null)}</details>`}
   ${S.pekerja.length?S.pekerja.map(org=>{
     const b=r.baris.find(x=>x.pekerja.id===org.id);
     const sisa=kasbonSisa(org.id).reduce((t,k)=>t+k.sisa,0);

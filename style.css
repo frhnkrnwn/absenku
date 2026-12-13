@@ -229,3 +229,26 @@ body.tema-gelap .total-gajian{background:#3a2a12;color:#ffd9ad}
 body.tema-gelap .tabbar{background:rgba(16,30,51,.97)}
 body.tema-gelap .tabbar button.aktif{background:#29466e;color:#fff}
 body.tema-gelap input,body.tema-gelap select,body.tema-gelap textarea{border-color:#41597a}
+
+/* ===== CHOUKOWEE 13 Des 2026: lebih gampang buat mandor awam =====
+   status bukan warna saja (ada tulisan), target sentuh besar,
+   yang sering dipakai di depan, yang jarang dilipat. */
+.badge-status{display:inline-block;margin-top:6px;padding:4px 12px;border-radius:999px;
+ font-size:17px;font-weight:800;border:2px solid var(--garis);background:#fff;color:var(--redup)}
+.badge-sudah{background:#dcfce7;color:#14532d;border-color:#16a34a}
+.badge-tidak{background:#fee2e2;color:#7f1d1d;border-color:#dc2626}
+.badge-belum{background:#fef3c7;color:#92400e;border-color:#f59e0b}
+.kartu-orang.status-sudah{border-left-color:#16a34a}
+.kartu-orang.status-tidak{border-left-color:#dc2626;opacity:.92}
+.kartu-orang.status-belum{border-left-color:#f59e0b}
+.progres-absen{font-size:20px;margin:12px 0}
+.progres-jalur{height:18px;background:#f3ead9;border-radius:999px;overflow:hidden;margin-top:8px}
+.progres-jalur span{display:block;height:100%;background:linear-gradient(90deg,#16a34a,#15803d);border-radius:999px}
+.chip-baris .chip{min-height:60px}
+button:disabled{opacity:.55}
+body.tema-gelap .badge-status{background:#101e33;color:#c3d2e2}
+body.tema-gelap .badge-sudah{background:#14532d;color:#dcfce7}
+body.tema-gelap .badge-tidak{background:#7f1d1d;color:#fee2e2}
+body.tema-gelap .badge-belum{background:#713f12;color:#fef3c7}
+body.tema-gelap .progres-jalur{background:#29466e}
+button:disabled{opacity:.45;box-shadow:none;cursor:not-allowed}
