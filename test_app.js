@@ -73,13 +73,13 @@ assert.strictEqual(app.pecahanDariJam("22:00","06:00",1,7).pecahan,1);   // lewa
 assert.strictEqual(app.pecahanDariJam("08:00","",0,7),null);
 console.log("TES JAM MASUK-KELUAR LULUS");
 
-// demo 17 orang + kelompok
+// demo 18 orang (termasuk 1 pengawas) + kelompok
 app._setS(app.dataDemo());
 const rd=app.rekapRentang("2026-12-06","2026-12-11");
-assert.strictEqual(rd.baris.length,17);
+assert.strictEqual(rd.baris.length,18);
 const grup=app.kelompokDari(rd);
 assert.deepStrictEqual(grup.map(g=>g.nama+"="+g.baris.length),
-  ["Sipil=6","Kenek Sipil=2","Listrik=2","Kenek Listrik=1","Plafon=5","Kenek Plafon=1"]);
+  ["Sipil=6","Kenek Sipil=2","Listrik=2","Kenek Listrik=1","Plafon=5","Kenek Plafon=1","Pengawas Lapangan=1"]);
 console.log("demo total hari",rd.total.totalHari,"lembur sore",
   rd.baris.reduce((t,b)=>t+b.lemburSore,0),"pagi",rd.baris.reduce((t,b)=>t+b.lemburPagi,0),
   "total upah",rd.total.bersih);
@@ -88,7 +88,11 @@ console.log("TES DEMO+KELOMPOK LULUS");
 // kategori pemborong: tukang+kenek digabung
 const kat=app.kategoriDari(rd);
 assert.deepStrictEqual(kat.map(g=>g.nama+"="+g.tukang+"+"+g.kenek+"="+g.bersih),
-  ["Sipil=6+2=9112500","Listrik=2+1=3980000","Plafon=5+1=13050000"]);
+  ["Sipil=6+2=9112500","Listrik=2+1=3980000","Plafon=5+1=13050000","Pengawas Lapangan=1+0=1800000"]);
+// demo ada pengawasnya: mode Per Peran langsung ada subtotal pengawas
+assert.deepStrictEqual(app.peranGrupDari(rd).map(g=>g.nama+"="+g.baris.length+"="+g.bersih),
+  ["Tukang=13=21760000","Kenek=4=4382500","Pengawas=1=1800000"]);
+assert.strictEqual(rd.total.bersih,27942500);
 console.log("TES KATEGORI PEMBORONG LULUS");
 
 // aturan jam: 08-16 = 1 hari, 16-22 lembur sore +1 (total 2)

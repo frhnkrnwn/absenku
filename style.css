@@ -335,3 +335,27 @@ body.tema-gelap .daftar-grup{background:#0a0a0a;border-bottom-color:#262626}
 body.tema-gelap .daftar-total{background:#fafafa;color:#171717}
 body.tema-gelap .daftar-total .daftar-kiri strong{color:#171717}
 .chip{font-size:16px;padding:11px 16px;line-height:1.25}
+
+/* ===== CHOUKOWEE tugas 78: peran jelas, tetap minimalis =====
+   chip peran/filter/mode 2 kolom (target jempol besar, label tidak
+   sempit), yang terpilih ada tanda ✓ bukan warna saja, ringkasan
+   per peran putih/abu/hitam mengikuti arah minimalis IGOY. */
+.chip-peran{flex:1 1 42%;min-height:64px;font-size:18px}
+.chip-filter,.chip-mode{flex:1 1 42%}
+.ringkasan-peran{display:grid;grid-template-columns:1fr;gap:8px;margin:10px 0}
+.peran-kartu{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;
+ gap:4px 14px;background:#fff;border:1px solid #eee;border-radius:14px;padding:12px 14px}
+.peran-nama{font-size:17px;font-weight:700;color:#404040}
+.peran-angka{font-size:22px;font-weight:800;color:#171717;white-space:nowrap;letter-spacing:-.02em}
+@media(min-width:560px){.ringkasan-peran{grid-template-columns:1fr 1fr}}
+body.tema-gelap .peran-kartu{background:#171717;border-color:#262626}
+body.tema-gelap .peran-nama{color:#a3a3a3}
+body.tema-gelap .peran-angka{color:#fafafa}
+@media print{
+ .ringkasan-peran{grid-template-columns:1fr 1fr 1fr}
+ .peran-kartu{background:#fff;border:1px solid #000;padding:8px 10px}
+ .peran-nama{font-size:14px}.peran-angka{font-size:16px;color:#000}
+}
+/* toast: kotak kecil di atas tabbar, bukan lingkaran menutupi layar */
+#toast{border-radius:16px;width:calc(100% - 32px);max-width:560px;
+ bottom:calc(96px + env(safe-area-inset-bottom));font-size:17px;padding:12px 16px}
