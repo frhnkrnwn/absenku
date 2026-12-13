@@ -321,11 +321,20 @@ function stylesXml(){return`<?xml version="1.0" encoding="UTF-8" standalone="yes
 <xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>
 </cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`}
 
+function periodeTeks(dari,sampai){
+  const a=parseIso(dari),b=parseIso(sampai);
+  if(a.getMonth()===b.getMonth()&&a.getFullYear()===b.getFullYear())
+    return a.getDate()+"–"+b.getDate()+" "+BULAN[b.getMonth()]+" "+b.getFullYear();
+  if(a.getFullYear()===b.getFullYear())
+    return a.getDate()+" "+BULAN[a.getMonth()]+" – "+b.getDate()+" "+BULAN[b.getMonth()]+" "+b.getFullYear();
+  return tglSingkat(dari)+" – "+tglSingkat(sampai);
+}
 function kopRekap(r){
   const usaha=(S.set.namaUsaha||"").trim();
-  return{judul:(usaha?usaha.toUpperCase()+" — ":"")+"REKAP ABSEN & GAJIAN MINGGUAN",
-    sub:`Periode ${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)} · Gajian hari ${HARI[S.set.hariGajian]}`+
-      (r.sudahBayar?` · SUDAH DIBAYAR ${tglSingkat(r.sudahBayar.tanggalBayar)}`:"")};
+  const periode=periodeTeks(r.senin,r.akhir);
+  return{judul:usaha?usaha+" — "+periode:"Rekap Gajian — "+periode,
+    sub:`Gajian hari ${HARI[S.set.hariGajian]}`+
+      (r.sudahBayar?` · Sudah dibayar ${tglSingkat(r.sudahBayar.tanggalBayar)}`:"")};
 }
 function kolomRekap(r){
   return["No","Nama","Bidang / Jabatan",
