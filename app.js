@@ -1179,7 +1179,7 @@ function vKasbon(){
   return`<div class="kartu"><details class="lipat"><summary><strong>Kasbon</strong>${sisaKasbon?" — sisa "+rp(sisaKasbon):""}</summary>
   ${aktif.length?`<details class="lipat"><summary>➕ Catat kasbon baru</summary><label>Pekerja
     <select id="kbPekerja">${aktif.map(p=>`<option value="${p.id}">${esc(p.nama)}${p.bidang?" — "+esc(p.bidang):""}</option>`).join("")}</select></label>
-  <label>Jumlah kasbon (Rp)<input id="kbJumlah" type="number" inputmode="numeric" min="0" placeholder="mis. 200000"></label>
+  <label>Jumlah kasbon (Rp)<input id="kbJumlah" type="text" inputmode="numeric" placeholder="mis. 200.000" oninput="formatNominal(this)"></label>
   <label>Tanggal<input id="kbTanggal" type="date" value="${hariIni()}"></label>
   <label>Catatan (boleh kosong)<input id="kbCatatan" placeholder="mis. buat berobat"></label>
   <button class="tombol-besar" onclick="tambahKasbon()">➕ Catat kasbon</button></details>`
@@ -1193,7 +1193,7 @@ function vKasbon(){
   </details></div>`;
 }
 if(typeof window!=="undefined")window.tambahKasbon=()=>{
-  const pekerjaId=$("#kbPekerja").value,jumlah=+$("#kbJumlah").value||0;
+  const pekerjaId=$("#kbPekerja").value,jumlah=angkaDariNominal($("#kbJumlah").value);
   if(!pekerjaId||jumlah<=0){toast("Isi pekerja dan jumlah kasbon dulu");return}
   S.kasbon.push({id:uid(),pekerjaId,tanggal:$("#kbTanggal").value||hariIni(),
     jumlah,sisa:jumlah,catatan:$("#kbCatatan").value.trim()});
@@ -1215,8 +1215,8 @@ function formPekerja(org){
   <label>Nama pekerja<input id="pkNama" value="${esc(org?org.nama:"")}" placeholder="Ketik nama orangnya"></label>
   <label>Bidang / jabatan (ketik sendiri, boleh kosong)
     <input id="pkBidang" value="${esc(org?org.bidang:"")}" placeholder="Ketik bidang/jabatannya sendiri"></label>
-  <label>Upah per hari masuk (Rp)<input id="pkUpah" type="number" inputmode="numeric" min="0"
-    value="${org?org.upah:""}" placeholder="mis. 200000" oninput="bantuanUpah(this)"></label>
+  <label>Upah per hari masuk (Rp)<input id="pkUpah" type="text" inputmode="numeric"
+    value="${org?nominalTitik(org.upah):""}" placeholder="mis. 200.000" oninput="formatNominal(this);bantuanUpah(this)"></label>
   <p class="label" id="pkUpahBantuan">${org&&org.upah?"= "+rp(org.upah)+" / hari masuk":"Ketik angkanya, nanti terbaca di sini biar tidak salah nol."}</p>
   <p class="label">Pengawas gajian bulanan? Isi upah hariannya: gaji sebulan ÷ hari kerja sebulan.</p>
   <button class="tombol-besar" id="pkSimpan" data-awal="${edit?"ubah":"tambah"}"
@@ -1239,15 +1239,18 @@ if(typeof window!=="undefined")window.pilihPeran=(el,pr)=>{
   if(tombol)tombol.textContent=(tombol.dataset.awal==="ubah"
     ?"💾 Simpan perubahan ":"➕ Tambah sebagai ")+pr;
 };
+if(typeof window!=="undefined")window.formatNominal=el=>{
+  el.value=nominalTitik(el.value);
+};
 if(typeof window!=="undefined")window.bantuanUpah=el=>{
   const b=document.getElementById("pkUpahBantuan");if(!b)return;
-  const n=+el.value||0;
+  const n=angkaDariNominal(el.value);
   b.textContent=n>0?"= "+rp(n)+" / hari masuk"
     :"Ketik angkanya, nanti terbaca di sini biar tidak salah nol.";
 };
 if(typeof window!=="undefined")window.simpanPekerja=id=>{
   const nama=$("#pkNama").value.trim(),bidang=$("#pkBidang").value.trim(),
-    upah=+$("#pkUpah").value||0,peran=$("#pkPeran").value||"Tukang";
+    upah=angkaDariNominal($("#pkUpah").value),peran=$("#pkPeran").value||"Tukang";
   if(!nama){toast("Nama pekerja wajib diisi");return}
   if(upah<=0){toast("Upah per hari wajib diisi");return}
   if(id){const org=pekerjaById(id);Object.assign(org,{nama,bidang,upah,peran});editPekerjaId=null;
