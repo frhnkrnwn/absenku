@@ -862,8 +862,7 @@ function vBeranda(){
   if(!aktif.length)return`<h1>AbsenKu</h1>
   <div class="kartu kosong">
     <p class="besar"><strong>Mulai dari tambah pekerja.</strong><br>
-    Pilih perannya (tukang, kenek, pengawas), isi nama dan upah per hari.
-    Sesudah itu absen dan rekap gajian jalan sendiri.</p>
+    Pilih peran, isi nama dan upah. Absen dan rekap jalan sendiri.</p>
     <button class="tombol-besar" onclick="keView('pekerja')">➕ Tambah pekerja</button>
   </div>`;
   return`<h1>Beranda</h1>
@@ -885,18 +884,17 @@ function kartuAbsenOrang(org,tanggal){
     onclick="ketukPecahan('${org.id}','${tanggal}',${p})">${p===0?"Tidak masuk":fmtHari(p)+" hari"}</button>`).join("");
   const status=!a?["belum","⚪ Belum diabsen"]:pec===0?["tidak","❌ Tidak masuk"]:["sudah","✅ Sudah diabsen"];
   return`<div class="kartu-orang status-${status[0]}">
-    <div class="kepala-orang"><span class="avatar">${esc(org.nama.trim().charAt(0).toUpperCase()||"?")}</span>
-    <div><div class="nama-orang">${esc(org.nama)}</div>
-    <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
-    <span class="badge-status badge-${status[0]}">${status[1]}</span></div></div>
+    <div class="kepala-orang"><div><div class="nama-orang">${esc(org.nama)}</div>
+    <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""}</div></div>
+    <span class="status-teks">${status[1]}</span></div>
     <div class="chip-baris">${chips}</div>
+    ${a&&pec>0?`<div class="status-teks">${fmtHari(pec)} hari — <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (lembur ${rp(h.lemburRp)})`:""}</div>`:""}
+    <details class="lipat" ${a&&(a.lemburSore||a.lemburPagi)?"open":""}>
+    <summary>⏰ Jam & lembur</summary>
     <div class="baris-tombol">
       <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamMasuk')">🟢 Masuk sekarang${a&&a.jamMasuk?" ("+esc(a.jamMasuk)+")":""}</button>
       <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamKeluar')">🔴 Pulang sekarang${a&&a.jamKeluar?" ("+esc(a.jamKeluar)+")":""}</button>
     </div>
-    ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>`:""}
-    <details class="lipat" ${a&&(a.lemburSore||a.lemburPagi)?"open":""}>
-    <summary>⏰ Atur jam & lembur manual</summary>
     <div class="grid">
       <label>Jam masuk<input type="time" value="${esc(a?a.jamMasuk||"":"")}"
         onchange="ubahJamOrang('${org.id}','${tanggal}','jamMasuk',this.value)"></label>
@@ -922,7 +920,7 @@ function kartuAbsenOrang(org,tanggal){
     <label>Catatan (boleh kosong)
       <input value="${esc(a.catatan||"")}" placeholder="mis. pulang cepat, kerja di lantai 2"
         onchange="ubahCatatanAbsen('${a.id}',this.value)"></label></details>`
-    :`</details><div class="label">Belum diabsen — ketuk tombol harinya, atau ketuk Masuk sekarang.</div>`}
+    :`</details>`}
   </div>`;
 }
 function vAbsen(){
@@ -942,20 +940,19 @@ function vAbsen(){
   const semuaMasuk=semuaAktif.length&&belumAbsen===0;
   return`<h1>Absen</h1>
   <div class="kartu">
-    <label>Tanggal absen
-      <input type="date" value="${tanggalAbsen}" onchange="tanggalAbsen=this.value;render()"></label>
     <p class="besar"><strong>${tglPanjang(tanggalAbsen)}</strong></p>
-    <div class="baris-tombol">
+    <div class="nav-tiga">
       <button class="sekunder" onclick="tanggalAbsen=tambahHari(tanggalAbsen,-1);render()">◀ Kemarin</button>
       <button class="sekunder" onclick="tanggalAbsen=hariIni();render()">Hari ini</button>
       <button class="sekunder" onclick="tanggalAbsen=tambahHari(tanggalAbsen,1);render()">Besok ▶</button>
     </div>
+    <details class="lipat"><summary>Pilih tanggal lain</summary>
+      <input type="date" value="${tanggalAbsen}" onchange="tanggalAbsen=this.value;render()"></details>
     ${semuaAktif.length?`<div class="progres-absen" role="status">
       <strong>${belumAbsen?`Sudah diabsen ${sudahAbsen} dari ${semuaAktif.length} orang — sisa ${belumAbsen} lagi`:`✅ Semua ${semuaAktif.length} orang sudah diabsen`}</strong>
       <div class="progres-jalur"><span style="width:${semuaAktif.length?Math.round(sudahAbsen/semuaAktif.length*100):0}%"></span></div></div>
-    <button class="tombol-besar" onclick="absenSemuaSatuHari()" ${semuaMasuk?"disabled":""}>
-      ✅ Yang belum diabsen: isi masuk 1 hari semua</button>
-    <p class="label">Yang sudah diabsen tidak diubah tombol ini.</p>
+    ${semuaMasuk?"":`<button class="tombol-besar" onclick="absenSemuaSatuHari()">
+      ✅ Isi masuk 1 hari: yang belum saja (${belumAbsen} orang)</button>`}
     <div class="chip-baris" role="group" aria-label="Tampilkan">
       ${[["semua",`Semua (${semuaAktif.length})`],["belum",`Belum diabsen (${belumAbsen})`],
          ["tidak-masuk","Tidak masuk"],
@@ -1110,13 +1107,13 @@ function vRekap(){
     <p class="besar"><strong>${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)}</strong>
       · gajian hari ${HARI[S.set.hariGajian]}
       ${r.sudahBayar?`<span class="badge">✅ Sudah dibayar ${tglSingkat(r.sudahBayar.tanggalBayar)}</span>`:""}</p>
-    <div class="nav-minggu">
-      <button class="sekunder" onclick="seninRekap=tambahHari(seninRekap,-7);render()">◀ Minggu lalu</button>
+    <div class="nav-tiga">
+      <button class="sekunder" onclick="seninRekap=tambahHari(seninRekap,-7);render()">◀ Lalu</button>
       <button class="sekunder" onclick="seninRekap=seninDari(hariIni());render()">Minggu ini</button>
-      <button class="sekunder" onclick="seninRekap=tambahHari(seninRekap,7);render()">Minggu depan ▶</button>
+      <button class="sekunder" onclick="seninRekap=tambahHari(seninRekap,7);render()">Depan ▶</button>
     </div>
-    <label>Atau pilih tanggal apa pun di minggu yang dicari
-      <input type="date" value="${seninRekap}" onchange="seninRekap=seninDari(this.value);render()"></label>
+    <details class="lipat"><summary>Pilih minggu lain</summary>
+      <input type="date" value="${seninRekap}" onchange="seninRekap=seninDari(this.value);render()"></details>
     <div class="total-gajian"><span class="label-total">Total diterima semua pekerja</span>${rp(r.total.bersih)}</div>
     <details class="lipat"><summary>Mode laporan: ${{ringkas:"Ringkas",kelompok:"Per bidang",kategori:"Per pemborong",peran:"Per peran",lengkap:"Lengkap per hari"}[modeLaporan]}</summary>
     <div class="chip-baris">
@@ -1129,9 +1126,8 @@ function vRekap(){
       kategori:"Total per bidang pemborong, tukang+kenek digabung — ini yang dibayar ke pemborong.",
       peran:"Dihitung per peran: tukang doang, kenek doang, pengawas doang, masing-masing ada subtotalnya.",
       lengkap:"Ekspor Excel/PDF berisi blok per orang per hari (jam masuk/pulang, harian, lembur sore/pagi). Di layar ditampilkan ringkasannya."}[modeLaporan]}</p>
+    </details>
     ${daftarRekapHtml(r)}
-    <p class="label">Kasbon dipotong otomatis dari yang paling lama, tidak melebihi upah minggu itu.
-      Sisa kasbon lanjut ke minggu berikutnya.</p>
     <div class="ekspor-baris">
       <button onclick="eksporExcel('${r.senin}')">📗 Ekspor Excel (.xlsx)</button>
       <button class="sekunder" onclick="eksporPdf('${r.senin}')">📕 Ekspor PDF (siap cetak/kirim)</button>
@@ -1155,7 +1151,8 @@ function vRekap(){
 function vKasbon(){
   const daftar=[...S.kasbon].sort((a,b)=>a.tanggal<b.tanggal?1:-1);
   const aktif=S.pekerja;
-  return`<div class="kartu"><h2>Kasbon</h2>
+  const sisaKasbon=daftar.reduce((t,k)=>t+(k.sisa||0),0);
+  return`<div class="kartu"><details class="lipat"><summary><strong>Kasbon</strong>${sisaKasbon?" — sisa "+rp(sisaKasbon):""}</summary>
   ${aktif.length?`<details class="lipat"><summary>➕ Catat kasbon baru</summary><label>Pekerja
     <select id="kbPekerja">${aktif.map(p=>`<option value="${p.id}">${esc(p.nama)}${p.bidang?" — "+esc(p.bidang):""}</option>`).join("")}</select></label>
   <label>Jumlah kasbon (Rp)<input id="kbJumlah" type="number" inputmode="numeric" min="0" placeholder="mis. 200000"></label>
@@ -1168,8 +1165,8 @@ function vKasbon(){
       <div class="label">${tglSingkat(k.tanggal)}${k.catatan?" · "+esc(k.catatan):""}</div></div>
       <div class="riwayat-angka">${rp(k.jumlah)}<div class="label">sisa ${rp(k.sisa)}</div></div>
       <button class="sekunder kecil" onclick="if(confirm('Hapus kasbon ini?')){S.kasbon=S.kasbon.filter(x=>x.id!=='${k.id}');simpan();render()}">Hapus</button></div>`}).join("")
-  :`<p class="label">Belum ada kasbon tercatat.</p>`}
-  </div>`;
+  :`<p class="label">Belum ada kasbon tercatat. Kasbon dipotong otomatis dari gajian orang itu.</p>`}
+  </details></div>`;
 }
 if(typeof window!=="undefined")window.tambahKasbon=()=>{
   const pekerjaId=$("#kbPekerja").value,jumlah=+$("#kbJumlah").value||0;
@@ -1189,8 +1186,7 @@ function formPekerja(org){
       onclick="pilihPeran(this,'${pr}')"
       data-peran="${pr}"><span class="tanda-peran">${terpilih?"✓ ":""}</span>${IKON_PERAN[pr]} ${pr}</button>`}).join("")}
   </div>
-  <p class="label" id="pkPeranPetunjuk">Terpilih: <strong>${esc(org?peranDari(org):"Tukang")}</strong>.
-    Nanti bisa dihitung sendiri di filter Absen dan laporan Per peran.</p>
+  <p class="label" id="pkPeranPetunjuk">Terpilih: <strong>${esc(org?peranDari(org):"Tukang")}</strong></p>
   <input type="hidden" id="pkPeran" value="${org?peranDari(org):"Tukang"}">
   <label>Nama pekerja<input id="pkNama" value="${esc(org?org.nama:"")}" placeholder="Ketik nama orangnya"></label>
   <label>Bidang / jabatan (ketik sendiri, boleh kosong)
@@ -1198,8 +1194,7 @@ function formPekerja(org){
   <label>Upah per hari masuk (Rp)<input id="pkUpah" type="number" inputmode="numeric" min="0"
     value="${org?org.upah:""}" placeholder="mis. 200000" oninput="bantuanUpah(this)"></label>
   <p class="label" id="pkUpahBantuan">${org&&org.upah?"= "+rp(org.upah)+" / hari masuk":"Ketik angkanya, nanti terbaca di sini biar tidak salah nol."}</p>
-  <p class="label">Upah dihitung per hari masuk, untuk semua peran. Kalau pengawas
-    gajian bulanan, isi upah hariannya saja: gaji sebulan dibagi hari kerja sebulan.</p>
+  <p class="label">Pengawas gajian bulanan? Isi upah hariannya: gaji sebulan ÷ hari kerja sebulan.</p>
   <button class="tombol-besar" id="pkSimpan" data-awal="${edit?"ubah":"tambah"}"
     onclick="simpanPekerja(${edit?`'${org.id}'`:"null"})">
     ${edit?"💾 Simpan perubahan":"➕ Tambah sebagai"} ${esc(org?peranDari(org):"Tukang")}</button>
@@ -1215,7 +1210,7 @@ if(typeof window!=="undefined")window.pilihPeran=(el,pr)=>{
   document.getElementById("pkPeran").value=pr;
   const petunjuk=document.getElementById("pkPeranPetunjuk");
   if(petunjuk)petunjuk.innerHTML=`Terpilih: <strong>${pr}</strong>. `+
-    "Nanti bisa dihitung sendiri di filter Absen dan laporan Per peran.";
+    "";
   const tombol=document.getElementById("pkSimpan");
   if(tombol)tombol.textContent=(tombol.dataset.awal==="ubah"
     ?"💾 Simpan perubahan ":"➕ Tambah sebagai ")+pr;
@@ -1251,18 +1246,17 @@ function vPekerja(){
     const b=r.baris.find(x=>x.pekerja.id===org.id);
     const sisa=kasbonSisa(org.id).reduce((t,k)=>t+k.sisa,0);
     return`<div class="kartu-orang" id="pekerja-${org.id}">
-      <div class="kepala-orang"><span class="avatar">${esc(org.nama.trim().charAt(0).toUpperCase()||"?")}</span>
-      <div><div class="nama-orang">${esc(org.nama)} ${org.aktif?"":'<span class="badge">istirahat</span>'}</div>
-      <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""} · upah <span class="rp">${rp(org.upah)}</span> per hari</div></div></div>
-      <div class="label">Minggu ini: ${b?fmtHari(b.totalHari)+" hari · diterima "+rp(b.bersih):"0 hari"}</div>
-      ${sisa?`<div class="label">Sisa kasbon: <span class="rp">${rp(sisa)}</span></div>`:""}
+      <div class="nama-orang">${esc(org.nama)} ${org.aktif?"":'<span class="badge">istirahat</span>'}</div>
+      <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""} · upah <span class="rp">${rp(org.upah)}</span>/hari · minggu ini ${b?fmtHari(b.totalHari)+" hari · "+rp(b.bersih):"0 hari"}${sisa?" · sisa kasbon "+rp(sisa):""}</div>
       <div class="baris-tombol">
         <button class="sekunder" onclick="editPekerjaId='${org.id}';render();window.scrollTo(0,0)">✏️ Ubah</button>
+      </div>
+      <details class="lipat"><summary>Lainnya</summary><div class="baris-tombol">
         <button class="sekunder" onclick="pekerjaById('${org.id}').aktif=${org.aktif?"false":"true"};simpan();render()">
           ${org.aktif?"⏸️ Istirahatkan":"▶️ Aktifkan lagi"}</button>
         <button class="bahaya" onclick="hapusPekerja('${org.id}')">🗑️ Hapus</button>
-      </div></div>`}).join("")
-  :`<div class="kartu"><p class="besar">Belum ada pekerja. Isi form di atas — bidang/jabatan bebas ketik sendiri, tidak ditentukan aplikasi.</p></div>`}`;
+      </div></details></div>`}).join("")
+  :""}`;
 }
 if(typeof window!=="undefined")window.hapusPekerja=id=>{
   const org=pekerjaById(id);if(!org)return;
@@ -1280,10 +1274,10 @@ function vLainnya(){
       <input id="setUsaha" value="${esc(S.set.namaUsaha)}" placeholder="mis. Proyek Rumah Pak Budi"></label>
     <label>Hari gajian
       <select id="setGajian">${HARI.map((h,i)=>`<option value="${i}" ${S.set.hariGajian===i?"selected":""}>${h}</option>`).join("")}</select></label>
+    <details class="lipat"><summary>Aturan jam kerja</summary>
     <label>Jam kerja standar 1 hari (buat hitung jam masuk–keluar)
       <input id="setJamStandar" type="number" inputmode="decimal" min="1" step="0.5"
         value="${S.set.jamStandar||7}"></label>
-    <h3>Aturan jam kerja</h3>
     <div class="grid">
       <label>Jam masuk standar<input id="aturMasuk" type="time" value="${esc(S.set.aturanJam.masuk)}"></label>
       <label>Jam pulang standar (= 1 hari)<input id="aturPulang" type="time" value="${esc(S.set.aturanJam.pulang)}"></label>
@@ -1298,8 +1292,9 @@ function vLainnya(){
       <label>Lembur pagi penuh = berapa hari<input id="aturPagiHari" type="number" inputmode="decimal" min="0" step="0.5" value="${S.set.aturanJam.lemburPagiHari}"></label>
     </div>
     <p class="label">Contoh bawaan: 08.00–16.00 = 1 hari. Lanjut 16.00–22.00 = lembur sore +1 hari, total 2 hari.
-    Pulang 19.00 = lembur sore 0,5, total 1,5 hari.</p>
-    <label>Tampilan
+    Pulang 19.00 = lembur sore 0,5, total 1,5 hari.</p></details>
+    <details class="lipat"><summary>Tampilan</summary>
+    <label>Tema
       <select id="setTema">
         <option value="terang" ${S.set.tema==="terang"?"selected":""}>Terang</option>
         <option value="gelap" ${S.set.tema==="gelap"?"selected":""}>Gelap</option></select></label>
@@ -1307,11 +1302,11 @@ function vLainnya(){
       <select id="setHuruf">
         <option value="normal" ${S.set.huruf==="normal"?"selected":""}>Normal</option>
         <option value="besar" ${S.set.huruf==="besar"?"selected":""}>Besar</option>
-        <option value="sangat-besar" ${S.set.huruf==="sangat-besar"?"selected":""}>Sangat besar</option></select></label>
+        <option value="sangat-besar" ${S.set.huruf==="sangat-besar"?"selected":""}>Sangat besar</option></select></label></details>
     <button class="tombol-besar" onclick="simpanPengaturan()">💾 Simpan pengaturan</button>
   </div>
   <div class="kartu"><h2>Cadangan data</h2>
-    <p class="besar">Data tersimpan otomatis di HP ini (offline) setiap ada perubahan, plus cadangan otomatis kedua di browser yang sama. Tutup aplikasi, restart HP, atau tidak ada internet: data tetap ada. Data baru hilang kalau data browser/situs ini dihapus atau ganti HP — jadi unduh cadangan berkala, terutama sebelum ganti HP.</p>
+    <p class="besar">Data tersimpan otomatis di HP ini, bisa offline. Unduh cadangan berkala, terutama sebelum ganti HP.</p>
     <p class="label" id="statusSimpan">Memeriksa status penyimpanan…</p>
     <div class="baris-tombol">
       <button class="sekunder" onclick="unduhCadangan()">⬇️ Unduh cadangan</button>
@@ -1320,12 +1315,10 @@ function vLainnya(){
     <input id="fileCadangan" type="file" accept="application/json" hidden onchange="pulihkanCadangan(this)">
   </div>
   <div class="kartu"><h2>Proyek baru</h2>
-    <p class="besar">Ganti proyek? Hapus semua pekerja, absen, kasbon, dan tanda bayar,
-    mulai dari kosong. Cadangan data lama diunduh otomatis dulu sebelum dihapus,
-    jadi bisa dipulihkan kapan pun. Pengaturan jam & hari gajian tetap.</p>
+    <p class="besar">Hapus semua data, mulai dari kosong. Cadangan lama terunduh otomatis dulu. Pengaturan tetap.</p>
     <button class="bahaya tombol-besar" onclick="mulaiProyekBaru()">🗑️ Hapus semuanya — mulai proyek baru</button>
   </div>
-  <div class="kartu"><h2>Bantuan — cara pakai</h2>
+  <div class="kartu"><details class="lipat"><summary><strong>Bantuan — cara pakai</strong></summary>
     <p class="besar"><strong>1. Tambah pekerja</strong> di menu Pekerja. Pilih dulu perannya:
     tukang, kenek, pengawas, atau lainnya. Bidang ketik sendiri, isi upah per hari.</p>
     <p class="besar"><strong>2. Absen tiap hari</strong> di menu Absen. Ketuk pecahan harinya
@@ -1342,7 +1335,7 @@ function vLainnya(){
     baru" di atas. Cadangan data lama terunduh otomatis dulu.</p>
     <p class="besar"><strong>Data aman:</strong> tersimpan otomatis di HP ini, bisa offline.
     Unduh cadangan berkala, terutama sebelum ganti HP.</p>
-  </div>`;
+  </details></div>`;
 }
 if(typeof window!=="undefined")window.simpanPengaturan=()=>{
   S.set.namaUsaha=$("#setUsaha").value.trim();

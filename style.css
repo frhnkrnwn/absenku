@@ -371,3 +371,11 @@ h1{font-size:24px;margin:4px 0 14px}
 .tombol-besar{padding:17px;font-size:19px;margin-bottom:10px}
 details.lipat>summary{padding:12px 2px;font-size:17px;font-weight:650;cursor:pointer}
 .tabbar button{font-size:14px;padding:8px 2px}
+
+/* ===== CHOUKOWEE tugas 80: sederhana, satu layar satu tugas ===== */
+.nav-tiga{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0}
+.nav-tiga button{padding:12px 6px;font-size:16px}
+.kepala-orang{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.kepala-orang .status-teks{white-space:nowrap;font-size:15px;color:#737373;padding-top:4px}
+details.lipat>summary{cursor:pointer;padding:8px 0}
+body.tema-gelap .kepala-orang .status-teks{color:#a3a3a3}

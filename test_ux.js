@@ -38,6 +38,10 @@ __hasil.massal={sebelum,sesudah:JSON.stringify(sesudah.filter(a=>
   JSON.parse(sebelum).some(b=>b.id===a.id))),total:sesudah.length,
   aktif:S.pekerja.filter(p=>p.aktif).length};
 __hasil.kunci=KUNCI;__hasil.bentukS=Object.keys(S).sort().join(",");
+const Sisi=S;S=bawaan();
+__hasil.kosong={beranda:vBeranda(),absen:vAbsen(),rekap:vRekap(),
+  pekerja:vPekerja(),lainnya:vLainnya()};
+S=Sisi;
 `,ctx);
 const h=ctx.__hasil;
 for(const v of ["beranda","absen","rekap","pekerja","lainnya","kasbon"])
@@ -45,7 +49,8 @@ for(const v of ["beranda","absen","rekap","pekerja","lainnya","kasbon"])
 for(const m of ["ringkas","peran","kelompok","kategori","lengkap"])
   assert.ok(h.mode[m].includes("Total diterima"),"mode "+m+" rusak");
 assert.ok(h.absen.includes("Sudah diabsen")||h.absen.includes("sudah diabsen"),"progres absen hilang");
-assert.ok(h.absen.includes("badge-status"),"badge status hilang");
+assert.ok(h.absen.includes("Sudah diabsen")&&!h.absen.includes("badge-status"),
+  "status absen harus teks ringkas, bukan badge");
 assert.ok(h.absen.includes("Belum diabsen ("),"filter chip belum hilang");
 assert.strictEqual(h.massal.sebelum,h.massal.sesudah,"absen lama tertimpa tombol massal!");
 assert.strictEqual(h.massal.total,h.massal.aktif,"semua aktif harus terabsen sesudah tombol massal");
@@ -72,4 +77,25 @@ assert.ok(h.pekerja.includes('aria-pressed="true"'),"chip peran terpilih tanpa a
 assert.ok(h.pekerja.includes("gajian bulanan"),"petunjuk upah pengawas bulanan hilang");
 assert.ok(h.pdfPeran.includes("Subtotal Pengawas"),"PDF peran tanpa subtotal pengawas");
 assert.ok(h.pdfPeran.includes("ringkasan-peran"),"PDF peran tanpa ringkasan peran");
-console.log("TES UX: SEMUA LULUS (6 view + 5 mode laporan render, peran jelas, massal aman, format data utuh)");
+// tugas 80: layar sederhana, satu layar satu tugas
+assert.ok(!h.kosong.beranda.includes("Rp0")&&!h.kosong.beranda.includes("0 orang"),
+  "Beranda kosong tidak boleh angka Rp0/0 orang");
+assert.ok(h.kosong.beranda.includes("Tambah pekerja"),"Beranda kosong satu tombol utama");
+assert.ok(!h.absen.includes("avatar"),"kartu absen masih ada avatar");
+assert.ok(h.absen.includes("Jam & lembur"),"jam/lembur harus dilipat, bukan hilang");
+assert.ok(h.absen.includes("Pilih tanggal lain"),"pemilih tanggal absen harus dilipat");
+assert.ok(h.mode.ringkas.indexOf("daftar-rekap")>h.mode.ringkas.indexOf("</details>"),
+  "daftar Rekap tidak boleh tersembunyi di lipatan mode");
+assert.ok(h.mode.ringkas.includes("Ekspor Excel")&&h.mode.ringkas.includes("Tandai sudah dibayar"),
+  "ekspor/tandai bayar Rekap harus selalu tampil");
+assert.ok(h.rekap.includes("Kasbon")&&h.rekap.includes("Catat kasbon baru"),
+  "kasbon harus dilipat, bukan hilang");
+assert.ok(!h.pekerja.includes("avatar"),"kartu pekerja masih ada avatar");
+assert.ok(h.pekerja.includes("Hapus")&&h.pekerja.includes("Istirahatkan"),
+  "istirahat/hapus pekerja harus dilipat, bukan hilang");
+assert.ok(h.lainnya.includes("Aturan jam kerja")&&h.lainnya.includes("Bantuan"),
+  "aturan jam/bantuan Lainnya harus dilipat, bukan hilang");
+assert.ok(h.lainnya.includes("Hapus semuanya"),"tombol proyek baru hilang");
+for(const v of ["beranda","absen","rekap","pekerja","lainnya"])
+  assert.ok(!h.kosong[v].includes("tabel-geser"),"layar kosong "+v+" ada tabel geser");
+console.log("TES UX: SEMUA LULUS (6 view + 5 mode laporan, peran jelas, layar sederhana, massal aman, format data utuh)");
