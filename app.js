@@ -1060,6 +1060,6 @@ if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 if(typeof module!=="undefined"&&module.exports){
-  module.exports={dataDemo,kelompokDari,pecahanDariJam,rekapMinggu,rekapRentang,buatXlsxRentang,daftarTanggal,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
+  module.exports={dataDemo,kelompokDari,pecahanDariJam,rekapMinggu,rekapRentang,buatXlsxRentang,buatXlsxDari,daftarTanggal,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
     seninDari,tambahHari,zipStore,crc32,_setS:v=>{S=v},_getS:()=>S};
 }
