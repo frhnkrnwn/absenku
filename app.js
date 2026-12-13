@@ -750,7 +750,7 @@ function eksporExcel(senin){
   unduh(`rekap-absen-${r.senin}-sd-${r.akhir}.xlsx`,
     new Blob([buatXlsx(senin)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   toast(modeLaporan==="peran"
-    ?"Excel Per Peran terunduh: sheet Per Peran + Per Kelompok + Ringkasan"
+    ?"Excel Per Peran terunduh: sheet Per Peran + Absen + Ringkasan + Rincian Harian"
     :"Excel terunduh: rekap mingguan + rincian harian");
 }
 /* PDF memakai template Excel yang sama persis: tabel grid, kop, kolom,
@@ -763,7 +763,7 @@ function eksporExcelRentang(){
   unduh(`rekap-absen-${dari}-sd-${sampai}.xlsx`,
     new Blob([buatXlsxRentang(dari,sampai)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   toast(modeLaporan==="peran"
-    ?"Excel Per Peran rentang ini terunduh: sheet Per Peran + Per Kelompok + Ringkasan"
+    ?"Excel Per Peran rentang ini terunduh: sheet Per Peran + Absen + Ringkasan + Rincian Harian"
     :"Excel rentang tanggal terunduh");
 }
 function eksporPdfRentang(){
@@ -775,6 +775,10 @@ function eksporPdf(senin){eksporPdfDari(rekapMinggu(senin))}
 function eksporPdfDari(r){
   if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
   const kop=kopRekap(r);
+  const tabelMode=modeLaporan==="ringkas"?tabelRekapHtml(r)
+    :modeLaporan==="kategori"?tabelKategoriHtml(r)
+    :modeLaporan==="peran"?tabelPeranHtml(r)
+    :modeLaporan==="kelompok"?tabelKelompokHtml(r):"";
   const blok=r.baris.map(b=>`
     <table class="blok-orang"><thead>
       <tr><th rowspan="2">NAMA</th><th rowspan="2">HARI</th><th rowspan="2">TANGGAL</th>
@@ -811,7 +815,7 @@ function eksporPdfDari(r){
     </tbody></table>`;
   $("#areaCetak").innerHTML=`
     <div class="kop"><h1>${esc(kop.judul)}</h1><p>${esc(kop.sub)}</p></div>
-    ${blok}${ringkasan}
+    ${tabelMode}${blok}${ringkasan}
     <div class="ttd"><div>Mengetahui / Mandor,<div class="garis">( ............................ )</div></div>
     <div>Penerima,<div class="garis">( ............................ )</div></div></div>`;
   toast("Pilih 'Simpan sebagai PDF' di layar cetak");

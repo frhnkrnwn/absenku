@@ -75,7 +75,8 @@ assert.ok(h.pekerja.includes("Peran pekerja ini apa?"),"label peran form tidak j
 assert.ok(h.pekerja.includes("Tambah sebagai Tukang"),"tombol simpan tidak menyebut peran");
 assert.ok(h.pekerja.includes('aria-pressed="true"'),"chip peran terpilih tanpa aria-pressed");
 assert.ok(h.pekerja.includes("gajian bulanan"),"petunjuk upah pengawas bulanan hilang");
-assert.ok(h.pdfPeran.includes("GRAND TOTAL")&&h.pdfPeran.includes("TANGGAL"),"PDF harus selalu lengkap blok hari/tanggal");
+assert.ok(h.pdfPeran.includes("Subtotal Pengawas")&&h.pdfPeran.includes("TOTAL SEMUA PERAN"),"PDF peran tanpa subtotal pengawas");
+assert.ok(h.pdfPeran.includes("GRAND TOTAL")&&h.pdfPeran.includes("TANGGAL"),"PDF harus tetap lengkap blok hari/tanggal");
 assert.ok(!/demo|\bAI\b/i.test(h.pdfPeran),"PDF client tidak boleh label demo/AI");
 // tugas 80: layar sederhana, satu layar satu tugas
 assert.ok(!h.kosong.beranda.includes("Rp0")&&!h.kosong.beranda.includes("0 orang"),
