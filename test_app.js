@@ -84,3 +84,9 @@ console.log("demo total hari",rd.total.totalHari,"lembur sore",
   rd.baris.reduce((t,b)=>t+b.lemburSore,0),"pagi",rd.baris.reduce((t,b)=>t+b.lemburPagi,0),
   "total upah",rd.total.bersih);
 console.log("TES DEMO+KELOMPOK LULUS");
+
+// kategori pemborong: tukang+kenek digabung
+const kat=app.kategoriDari(rd);
+assert.deepStrictEqual(kat.map(g=>g.nama+"="+g.tukang+"+"+g.kenek+"="+g.bersih),
+  ["Sipil=6+2=9112500","Listrik=2+1=3980000","Plafon=5+1=13050000"]);
+console.log("TES KATEGORI PEMBORONG LULUS");
