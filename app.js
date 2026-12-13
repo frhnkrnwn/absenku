@@ -783,8 +783,9 @@ function kartuAbsenOrang(org,tanggal){
   const chips=PECAHAN.map(p=>`<button class="chip ${pec===p?"aktif":""}"
     onclick="ketukPecahan('${org.id}','${tanggal}',${p})">${p===0?"Tidak masuk":fmtHari(p)+" hari"}</button>`).join("");
   return`<div class="kartu-orang">
-    <div class="nama-orang">${esc(org.nama)}</div>
-    <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
+    <div class="kepala-orang"><span class="avatar">${esc(org.nama.trim().charAt(0).toUpperCase()||"?")}</span>
+    <div><div class="nama-orang">${esc(org.nama)}</div>
+    <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div></div></div>
     <div class="chip-baris">${chips}</div>
     <div class="grid">
       <label>Jam masuk<input type="time" value="${esc(a?a.jamMasuk||"":"")}"
@@ -1054,8 +1055,9 @@ function vPekerja(){
     const b=r.baris.find(x=>x.pekerja.id===org.id);
     const sisa=kasbonSisa(org.id).reduce((t,k)=>t+k.sisa,0);
     return`<div class="kartu-orang">
-      <div class="nama-orang">${esc(org.nama)} ${org.aktif?"":'<span class="badge">istirahat</span>'}</div>
-      <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
+      <div class="kepala-orang"><span class="avatar">${esc(org.nama.trim().charAt(0).toUpperCase()||"?")}</span>
+      <div><div class="nama-orang">${esc(org.nama)} ${org.aktif?"":'<span class="badge">istirahat</span>'}</div>
+      <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div></div></div>
       <div class="label">Minggu ini: ${b?fmtHari(b.totalHari)+" hari · diterima "+rp(b.bersih):"0 hari"}</div>
       ${sisa?`<div class="label">Sisa kasbon: <span class="rp">${rp(sisa)}</span></div>`:""}
       <div class="baris-tombol">
@@ -1198,7 +1200,9 @@ Object.defineProperty(window,"S",{get:()=>S,set:v=>{S=v}});
 if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
   document.querySelectorAll(".tabbar button").forEach(b=>
     b.addEventListener("click",()=>keView(b.dataset.view)));
-  if(new URLSearchParams(location.search).get("demo")==="1"&&!S.pekerja.length){
+  const param=new URLSearchParams(location.search);
+  if(["beranda","absen","rekap","pekerja","lainnya"].includes(param.get("view")))view=param.get("view");
+  if(param.get("demo")==="1"&&!S.pekerja.length){
     S=dataDemo();simpan();seninRekap=seninDari("2026-12-07");tanggalAbsen="2026-12-11";}
   render();
   pulihkanDariIndexedDB();

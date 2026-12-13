@@ -181,3 +181,51 @@ body.tema-gelap .tabel-rekap tr.total td{background:#4a2c10;color:#ffd9ad}
  #areaCetak .ringkasan{width:55%;margin-top:6px}
  #areaCetak .ringkasan td{border:0;border-bottom:1px solid #999}
 }
+
+/* ===== tampilan lebih friendly ===== */
+:root{--bg:#fdf6ec;--kartu:#fffdf9;--garis:#f0ddc4;--radius:20px;
+ --bayang:0 4px 18px rgba(146,90,20,.10)}
+body{background:linear-gradient(180deg,#fff7e8 0,#fdf6ec 220px,#f7f3ea 100%)}
+.topbar{background:linear-gradient(120deg,#0f2a43,#14532d);border-radius:0 0 22px 22px;
+ box-shadow:0 6px 20px rgba(15,42,67,.25)}
+.brand .logo{background:rgba(255,255,255,.16);border-radius:14px;padding:6px 8px}
+.kartu{border:0;box-shadow:var(--bayang)}
+.kartu-orang{border:0;border-left:6px solid #f97316;border-radius:18px;
+ box-shadow:0 3px 14px rgba(146,90,20,.10);background:#fff}
+.kepala-orang{display:flex;gap:12px;align-items:center}
+.avatar{flex:0 0 52px;width:52px;height:52px;border-radius:50%;
+ background:linear-gradient(135deg,#f97316,#f59e0b);color:#fff;
+ display:flex;align-items:center;justify-content:center;
+ font-size:24px;font-weight:900;box-shadow:0 3px 10px rgba(249,115,22,.4)}
+button,.btn{border-radius:16px;box-shadow:0 3px 10px rgba(249,115,22,.25)}
+button:active{transform:scale(.98)}
+button.sekunder{background:#e8f3ec;color:#14532d;box-shadow:none}
+.chip{background:#f3ead9;color:#5b4322;box-shadow:none;border-radius:14px}
+.chip.aktif{background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;
+ box-shadow:0 3px 10px rgba(22,163,74,.35)}
+input,select,textarea{border:2px solid #ecd9bd;border-radius:14px;background:#fff}
+input:focus,select:focus,textarea:focus{border-color:#f97316;outline:3px solid rgba(249,115,22,.25)}
+.menu-besar button{background:#fff;color:var(--teks);border:2px solid #f6e3c8;
+ box-shadow:0 4px 14px rgba(146,90,20,.10);border-radius:20px}
+.menu-besar button span{color:#7c4a12}
+.total-gajian{background:linear-gradient(120deg,#fff3e0,#ffedd5);
+ border-radius:16px;padding:12px 14px;color:#9a3412}
+.label-nilai{border-bottom:1px dashed #ecd9bd}
+@media(max-width:480px){
+ .label-nilai{flex-direction:row;align-items:baseline}
+ .label-nilai .nilai{text-align:right}
+}
+.tabbar{background:rgba(255,253,249,.96);border-top:0;
+ box-shadow:0 -4px 18px rgba(146,90,20,.12);backdrop-filter:blur(6px)}
+.tabbar button{border-radius:16px;margin:4px 2px;box-shadow:none}
+.tabbar button.aktif{background:#ffedd5;color:#9a3412;box-shadow:none}
+.badge{background:#fef3c7;color:#92400e;border-color:#f59e0b}
+.tabel-rekap th{background:#14532d}
+#toast{border-radius:999px;background:#14532d;box-shadow:0 6px 20px rgba(20,83,45,.35)}
+body.tema-gelap{background:#0b1220}
+body.tema-gelap .kartu-orang,body.tema-gelap .menu-besar button{background:#16233a}
+body.tema-gelap .chip{background:#29466e;color:#fff}
+body.tema-gelap .total-gajian{background:#3a2a12;color:#ffd9ad}
+body.tema-gelap .tabbar{background:rgba(16,30,51,.97)}
+body.tema-gelap .tabbar button.aktif{background:#29466e;color:#fff}
+body.tema-gelap input,body.tema-gelap select,body.tema-gelap textarea{border-color:#41597a}
