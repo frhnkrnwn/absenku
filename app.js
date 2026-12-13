@@ -1242,6 +1242,12 @@ function vLainnya(){
     </div>
     <input id="fileCadangan" type="file" accept="application/json" hidden onchange="pulihkanCadangan(this)">
   </div>
+  <div class="kartu"><h2>Proyek baru</h2>
+    <p class="besar">Ganti proyek? Hapus semua pekerja, absen, kasbon, dan tanda bayar,
+    mulai dari kosong. Cadangan data lama diunduh otomatis dulu sebelum dihapus,
+    jadi bisa dipulihkan kapan pun. Pengaturan jam & hari gajian tetap.</p>
+    <button class="bahaya tombol-besar" onclick="mulaiProyekBaru()">🗑️ Hapus semuanya — mulai proyek baru</button>
+  </div>
   <div class="kartu"><h2>Data demo</h2>
     <p class="besar">17 orang bernama (sipil, listrik, plafon + keneknya), masuk 6–11 Des 2026,
     ada yang tidak masuk, setengah hari, dan lembur sore/pagi.</p>
@@ -1273,6 +1279,19 @@ if(typeof window!=="undefined")if(typeof window!=="undefined")window.isiDemo=()=
   if(S.pekerja.length&&!confirm("Isi data demo 17 orang? Data yang sekarang akan diganti."))return;
   S=dataDemo();simpan();seninRekap=seninDari("2026-12-07");tanggalAbsen="2026-12-11";
   render();toast("Data demo terisi: 17 orang, 6-11 Des 2026");
+};
+if(typeof window!=="undefined")window.mulaiProyekBaru=()=>{
+  if(!S.pekerja.length&&!S.absen.length){toast("Sudah kosong, siap proyek baru");return}
+  if(!confirm("Hapus SEMUA data ("+S.pekerja.length+" pekerja, "+S.absen.length+
+    " catatan absen, kasbon, tanda bayar) dan mulai proyek baru dari kosong?\n\n"+
+    "Cadangan data lama akan diunduh otomatis dulu."))return;
+  if(!confirm("Yakin? Sesudah ini aplikasi kosong seperti baru. Data lama hanya ada di file cadangan yang terunduh."))return;
+  unduh("cadangan-absenku-sebelum-proyek-baru-"+hariIni()+".json",
+    new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));
+  const setLama=S.set;
+  S=bawaan();S.set={...setLama,namaUsaha:""};
+  simpan();seninRekap=seninDari(hariIni());tanggalAbsen=hariIni();view="beranda";
+  render();toast("Proyek baru dimulai — aplikasi kosong, cadangan lama terunduh");
 };
 if(typeof window!=="undefined")window.unduhCadangan=()=>unduh("cadangan-absenku-"+hariIni()+".json",
   new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));
@@ -1321,8 +1340,7 @@ if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
     b.addEventListener("click",()=>keView(b.dataset.view)));
   const param=new URLSearchParams(location.search);
   if(["beranda","absen","rekap","pekerja","lainnya"].includes(param.get("view")))view=param.get("view");
-  if(param.get("demo")==="1"&&!S.pekerja.length){
-    S=dataDemo();simpan();seninRekap=seninDari("2026-12-07");tanggalAbsen="2026-12-11";}
+  // demo TIDAK otomatis: hanya lewat tombol Isi data demo (perintah Farhan 13 Des)
   render();
   pulihkanDariIndexedDB();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
