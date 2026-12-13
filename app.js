@@ -24,7 +24,44 @@ function muat(){
       bayar:s.bayar||[],set:{...b.set,...(s.set||{})}};}
   catch(e){return bawaan()}
 }
-function simpan(){try{localStorage.setItem(KUNCI,JSON.stringify(S))}catch(e){}}
+function simpan(){
+  try{localStorage.setItem(KUNCI,JSON.stringify(S))}catch(e){}
+  simpanIndexedDB();
+}
+/* Cadangan otomatis kedua di IndexedDB: kalau localStorage kosong/kehapus
+   tapi IndexedDB masih ada, data dipulihkan sendiri saat aplikasi dibuka.
+   Sekalian minta penyimpanan permanen supaya browser tidak membersihkan
+   data saat ruang HP sempit. */
+function bukaIndexedDB(){
+  return new Promise((selesai,gagal)=>{
+    if(typeof indexedDB==="undefined")return gagal(new Error("tidak ada"));
+    const req=indexedDB.open("absenku-db",1);
+    req.onupgradeneeded=()=>req.result.createObjectStore("kv");
+    req.onsuccess=()=>selesai(req.result);
+    req.onerror=()=>gagal(req.error);
+  });
+}
+async function simpanIndexedDB(){
+  try{const db=await bukaIndexedDB();
+    db.transaction("kv","readwrite").objectStore("kv").put(JSON.stringify(S),"data");
+  }catch(e){}
+}
+async function pulihkanDariIndexedDB(){
+  try{
+    if(localStorage.getItem(KUNCI))return; // data utama masih ada
+    const db=await bukaIndexedDB();
+    const raw=await new Promise((selesai,gagal)=>{
+      const req=db.transaction("kv").objectStore("kv").get("data");
+      req.onsuccess=()=>selesai(req.result);req.onerror=()=>gagal(req.error);});
+    if(raw){const data=JSON.parse(raw);
+      if(Array.isArray(data.pekerja)){S={pekerja:data.pekerja,absen:data.absen||[],
+        kasbon:data.kasbon||[],bayar:data.bayar||[],
+        set:{...bawaan().set,...(data.set||{})}};
+        try{localStorage.setItem(KUNCI,JSON.stringify(S))}catch(e){}
+        if(typeof document!=="undefined"&&document.querySelector(".tabbar"))render();
+        toast("Data dipulihkan dari cadangan otomatis di HP ini");}}
+  }catch(e){}
+}
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -769,7 +806,8 @@ function vLainnya(){
     <button class="tombol-besar" onclick="simpanPengaturan()">💾 Simpan pengaturan</button>
   </div>
   <div class="kartu"><h2>Cadangan data</h2>
-    <p class="besar">Data tersimpan di HP ini saja (offline). Unduh cadangan sebelum ganti HP atau hapus data browser.</p>
+    <p class="besar">Data tersimpan otomatis di HP ini (offline) setiap ada perubahan, plus cadangan otomatis kedua di browser yang sama. Tutup aplikasi, restart HP, atau tidak ada internet: data tetap ada. Data baru hilang kalau data browser/situs ini dihapus atau ganti HP — jadi unduh cadangan berkala, terutama sebelum ganti HP.</p>
+    <p class="label" id="statusSimpan">Memeriksa status penyimpanan…</p>
     <div class="baris-tombol">
       <button class="sekunder" onclick="unduhCadangan()">⬇️ Unduh cadangan</button>
       <button class="sekunder" onclick="document.getElementById('fileCadangan').click()">⬆️ Pulihkan cadangan</button>
@@ -805,12 +843,20 @@ if(typeof window!=="undefined")window.pulihkanCadangan=async input=>{
   }catch(e){toast("File cadangan tidak terbaca")}
 };
 
+async function cekStatusSimpan(){
+  const el=document.querySelector("#statusSimpan");if(!el)return;
+  let permanen="tidak diketahui";
+  try{if(navigator.storage&&navigator.storage.persisted)
+    permanen=await navigator.storage.persisted()?"permanen (dilindungi browser)":"biasa";}catch(e){}
+  el.textContent=`Status penyimpanan: ${permanen} · ${S.pekerja.length} pekerja · ${S.absen.length} catatan absen tersimpan di HP ini.`;
+}
 function render(){
   terapkanTema();
   document.querySelectorAll(".tabbar button").forEach(b=>
     b.classList.toggle("aktif",b.dataset.view===view));
   $("#app").innerHTML={beranda:vBeranda,absen:vAbsen,rekap:vRekap,
     pekerja:vPekerja,lainnya:vLainnya}[view]();
+  cekStatusSimpan();
 }
 /* fungsi global untuk onclick di HTML */
 if(typeof window!=="undefined"){
@@ -828,6 +874,8 @@ if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
   document.querySelectorAll(".tabbar button").forEach(b=>
     b.addEventListener("click",()=>keView(b.dataset.view)));
   render();
+  pulihkanDariIndexedDB();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
     navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
