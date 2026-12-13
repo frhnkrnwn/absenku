@@ -761,13 +761,12 @@ function vBeranda(){
     <div class="label-nilai"><span>Sisa kasbon semua</span><span class="nilai">${rp(sisaKasbon)}</span></div>
     <div class="label-nilai"><span>Gajian</span><span class="nilai">hari ${HARI[S.set.hariGajian]}</span></div>
   </div>
+  <button class="tombol-besar" onclick="keView('absen')">🗓️ Absen hari ini</button>
+  <button class="tombol-besar sekunder" onclick="keView('rekap')">🧾 Rekap & ekspor laporan</button>
   <div class="menu-besar">
-    <button onclick="keView('absen')">🗓️<span>Absen hari ini</span></button>
-    <button onclick="keView('rekap')">🧾<span>Rekap mingguan</span></button>
-    <button onclick="keView('pekerja')">👷<span>Tambah pekerja</span></button>
-    <button onclick="eksporExcel('${senin}')">📗<span>Ekspor Excel</span></button>
-    <button onclick="eksporPdf('${senin}')">📕<span>Ekspor PDF</span></button>
-    <button onclick="keView('lainnya')">☰<span>Kasbon & lain</span></button>
+    <button onclick="keView('pekerja')">👷<span>Pekerja</span></button>
+    <button onclick="eksporExcel('${senin}')">📗<span>Excel</span></button>
+    <button onclick="eksporPdf('${senin}')">📕<span>PDF</span></button>
   </div>
   ${aktif.length?"":`<div class="kartu"><p class="besar"><strong>Belum ada pekerja.</strong>
     Tambah pekerja dulu — nama, bidang/jabatan ketik sendiri, dan upah per hari.
@@ -787,15 +786,18 @@ function kartuAbsenOrang(org,tanggal){
     <div><div class="nama-orang">${esc(org.nama)}</div>
     <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div></div></div>
     <div class="chip-baris">${chips}</div>
+    <div class="baris-tombol">
+      <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamMasuk')">🟢 Masuk sekarang${a&&a.jamMasuk?" ("+esc(a.jamMasuk)+")":""}</button>
+      <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamKeluar')">🔴 Pulang sekarang${a&&a.jamKeluar?" ("+esc(a.jamKeluar)+")":""}</button>
+    </div>
+    ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>`:""}
+    <details class="lipat" ${a&&(a.lemburSore||a.lemburPagi)?"open":""}>
+    <summary>⏰ Atur jam & lembur manual</summary>
     <div class="grid">
       <label>Jam masuk<input type="time" value="${esc(a?a.jamMasuk||"":"")}"
         onchange="ubahJamOrang('${org.id}','${tanggal}','jamMasuk',this.value)"></label>
       <label>Jam keluar<input type="time" value="${esc(a?a.jamKeluar||"":"")}"
         onchange="ubahJamOrang('${org.id}','${tanggal}','jamKeluar',this.value)"></label>
-    </div>
-    <div class="baris-tombol">
-      <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamMasuk')">🟢 Masuk sekarang</button>
-      <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamKeluar')">🔴 Pulang sekarang</button>
     </div>
     <label>Istirahat (jam)<input type="number" inputmode="decimal" min="0" step="0.5"
       value="${a?a.istirahatJam??"":""}" placeholder="mis. 1"
@@ -805,8 +807,7 @@ function kartuAbsenOrang(org,tanggal){
       lanjut s/d ${esc(S.set.aturanJam.lemburSoreSampai)} = lembur sore +${fmtHari(S.set.aturanJam.lemburSoreHari)} hari.
       Hasil: harian ${fmtHari(h.pecahan)} + sore ${fmtHari(h.lemburSore)} + pagi ${fmtHari(h.lemburPagi)}
       = <strong>${fmtHari(h.totalHari)} hari</strong>. Ketuk tombol hari / ubah lembur kalau mau manual.</p>`})():""}
-    ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>
-    <div class="grid">
+    ${a?`    <div class="grid">
       <label>Lembur masuk sore (hari)
         <input type="number" inputmode="decimal" min="0" step="0.5" value="${a.lemburSore||""}"
           placeholder="0" onchange="ubahLemburHari('${a.id}','lemburSore',this.value)"></label>
@@ -816,8 +817,8 @@ function kartuAbsenOrang(org,tanggal){
     </div>
     <label>Catatan (boleh kosong)
       <input value="${esc(a.catatan||"")}" placeholder="mis. pulang cepat, kerja di lantai 2"
-        onchange="ubahCatatanAbsen('${a.id}',this.value)"></label>`
-    :`<div class="label">Belum diabsen — ketuk tombol harinya, atau isi jam masuk–keluar di atas.</div>`}
+        onchange="ubahCatatanAbsen('${a.id}',this.value)"></label></details>`
+    :`</details><div class="label">Belum diabsen — ketuk tombol harinya, atau ketuk Masuk sekarang.</div>`}
   </div>`;
 }
 function vAbsen(){
@@ -964,13 +965,12 @@ function vRekap(){
     <label>Atau pilih tanggal apa pun di minggu yang dicari
       <input type="date" value="${seninRekap}" onchange="seninRekap=seninDari(this.value);render()"></label>
     <div class="total-gajian"><span class="label-total">Total diterima semua pekerja</span>${rp(r.total.bersih)}</div>
-    <label>Mode laporan
-      <select onchange="modeLaporan=this.value;render()">
-        <option value="ringkas" ${modeLaporan==="ringkas"?"selected":""}>Ringkas — tabel ringkasan saja</option>
-        <option value="kelompok" ${modeLaporan==="kelompok"?"selected":""}>Per kelompok — tukang & kenek terpisah + subtotal</option>
-        <option value="kategori" ${modeLaporan==="kategori"?"selected":""}>Kategori pemborong — total sipil / listrik / plafon yang harus dibayar</option>
-        <option value="lengkap" ${modeLaporan==="lengkap"?"selected":""}>Lengkap — blok per orang per hari</option>
-      </select></label>
+    <label>Mode laporan</label>
+    <div class="chip-baris">
+      ${[["ringkas","Ringkas"],["kelompok","Per Kelompok"],["kategori","Kategori Pemborong"],["lengkap","Lengkap"]]
+        .map(([v,t])=>`<button class="chip ${modeLaporan===v?"aktif":""}"
+          onclick="modeLaporan='${v}';render()">${t}</button>`).join("")}
+    </div>
     ${modeLaporan==="kelompok"?tabelKelompokHtml(r):modeLaporan==="kategori"?tabelKategoriHtml(r):tabelRekapHtml(r)}
     ${modeLaporan==="lengkap"?`<p class="label">Mode lengkap: ekspor Excel/PDF berisi blok per orang per hari (jam masuk/pulang, harian, lembur sore/pagi). Di layar ditampilkan ringkasannya.</p>`:""}
     <p class="label">Kasbon dipotong otomatis dari yang paling lama, tidak melebihi upah minggu itu.
@@ -979,6 +979,7 @@ function vRekap(){
       <button onclick="eksporExcel('${r.senin}')">📗 Ekspor Excel (.xlsx)</button>
       <button onclick="eksporPdf('${r.senin}')">📕 Ekspor PDF (template Excel)</button>
     </div>
+    ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>`:""}
     <details class="lipat"><summary>📅 Ekspor rentang tanggal bebas</summary>
       <div class="grid">
         <label>Dari tanggal<input id="rentangDari" type="date" value="${r.senin}"></label>
