@@ -312,3 +312,26 @@ body.tema-gelap .tabbar{background:rgba(10,10,10,.97);border-top-color:#262626}
 body.tema-gelap .tabbar button.aktif{background:#262626;color:#fafafa}
 body.tema-gelap input,body.tema-gelap select,body.tema-gelap textarea{
  background:#171717;border-color:#333;color:#fafafa}
+
+/* rekap layar: daftar ringkas, tidak perlu geser */
+.daftar-rekap{margin:14px 0;border:1px solid #eee;border-radius:16px;overflow:hidden}
+.daftar-baris{display:flex;justify-content:space-between;align-items:center;gap:14px;
+ padding:13px 16px;border-bottom:1px solid #f3f3f3;background:#fff}
+.daftar-baris:last-child{border-bottom:none}
+.daftar-kiri{display:flex;flex-direction:column;gap:2px;min-width:0}
+.daftar-kiri strong{font-size:18px;letter-spacing:-.01em}
+.daftar-kiri span{font-size:15px;color:#737373}
+.daftar-kanan{font-size:18px;font-weight:750;white-space:nowrap;letter-spacing:-.01em}
+.daftar-grup{display:flex;justify-content:space-between;gap:12px;padding:10px 16px;
+ background:#fafafa;font-weight:750;font-size:16px;border-bottom:1px solid #f0f0f0}
+.daftar-grup span{color:#737373;font-weight:600;white-space:nowrap}
+.daftar-total{background:#171717;color:#fff}
+.daftar-total .daftar-kiri strong{color:#fff}
+.ekspor-baris{display:grid;gap:10px;margin:14px 0}
+.ekspor-baris button{width:100%;padding:16px;font-size:18px;border-radius:14px}
+body.tema-gelap .daftar-rekap{border-color:#262626}
+body.tema-gelap .daftar-baris{background:#171717;border-bottom-color:#262626}
+body.tema-gelap .daftar-grup{background:#0a0a0a;border-bottom-color:#262626}
+body.tema-gelap .daftar-total{background:#fafafa;color:#171717}
+body.tema-gelap .daftar-total .daftar-kiri strong{color:#171717}
+.chip{font-size:16px;padding:11px 16px;line-height:1.25}

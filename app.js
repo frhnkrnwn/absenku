@@ -14,7 +14,7 @@ let view="beranda";
 let tanggalAbsen=hariIni();
 let seninRekap=seninDari(hariIni());
 let editPekerjaId=null;
-let modeLaporan="lengkap"; // lengkap | ringkas | kelompok
+let modeLaporan="ringkas"; // lengkap | ringkas | kelompok
 let filterAbsen="semua"; // semua | tukang | kenek | tidak-masuk | belum
 
 function bawaan(){return{pekerja:[],absen:[],kasbon:[],bayar:[],
@@ -1025,6 +1025,38 @@ function tabelKelompokHtml(r){
     <td class="kanan">${rp(r.total.bersih)}</td></tr></tbody></table></div>`;
 }
 
+
+function barisDaftarRekap(b){
+  const lembur=(b.lemburSore||0)+(b.lemburPagi||0);
+  return`<div class="daftar-baris">
+    <div class="daftar-kiri"><strong>${esc(b.pekerja.nama)}</strong>
+      <span>${esc(peranDari(b.pekerja))}${b.pekerja.bidang?" · "+esc(b.pekerja.bidang):""} · ${fmtHari(b.grandTotalHari)} hari${lembur?" (termasuk lembur "+fmtHari(lembur)+")":""}${b.potongKasbon?" · kasbon −"+rp(b.potongKasbon):""}</span></div>
+    <div class="daftar-kanan">${rp(b.bersih)}</div></div>`;
+}
+function daftarRekapHtml(r){
+  if(!r.baris.length)return`<p class="besar">Belum ada pekerja. Tambah pekerja dulu, rekapnya otomatis terisi.</p>`;
+  if(modeLaporan==="kategori"){
+    return`<div class="daftar-rekap">${kategoriDari(r).map(k=>`
+      <div class="daftar-baris"><div class="daftar-kiri"><strong>Total ${esc(k.nama)}</strong>
+        <span>${k.jumlahTukang} tukang + ${k.jumlahKenek} kenek · ${fmtHari(k.grandTotalHari)} hari${k.potongKasbon?" · kasbon −"+rp(k.potongKasbon):""}</span></div>
+        <div class="daftar-kanan">${rp(k.bersih)}</div></div>`).join("")}
+      <div class="daftar-baris daftar-total"><div class="daftar-kiri"><strong>TOTAL SEMUA</strong></div>
+      <div class="daftar-kanan">${rp(r.total.bersih)}</div></div></div>`;
+  }
+  const grup=modeLaporan==="kelompok"?kelompokDari(r)
+    :modeLaporan==="peran"?peranGrupDari(r):null;
+  if(grup){
+    return`<div class="daftar-rekap">${grup.map(g=>`
+      <div class="daftar-grup">${esc(g.nama)} <span>${g.baris.length} orang · ${rp(g.bersih)}</span></div>
+      ${g.baris.map(barisDaftarRekap).join("")}`).join("")}
+      <div class="daftar-baris daftar-total"><div class="daftar-kiri"><strong>TOTAL SEMUA</strong></div>
+      <div class="daftar-kanan">${rp(r.total.bersih)}</div></div></div>`;
+  }
+  return`<div class="daftar-rekap">${r.baris.map(barisDaftarRekap).join("")}
+    <div class="daftar-baris daftar-total"><div class="daftar-kiri"><strong>TOTAL SEMUA</strong></div>
+    <div class="daftar-kanan">${rp(r.total.bersih)}</div></div></div>`;
+}
+
 function vRekap(){
   const r=rekapMinggu(seninRekap);
   return`<h1>Rekap Mingguan</h1>
@@ -1046,7 +1078,7 @@ function vRekap(){
         .map(([v,t])=>`<button class="chip ${modeLaporan===v?"aktif":""}"
           onclick="modeLaporan='${v}';render()">${t}</button>`).join("")}
     </div>
-    ${modeLaporan==="kelompok"?tabelKelompokHtml(r):modeLaporan==="kategori"?tabelKategoriHtml(r):modeLaporan==="peran"?tabelPeranHtml(r):tabelRekapHtml(r)}
+    ${daftarRekapHtml(r)}
     <p class="label">${{ringkas:"Satu tabel semua orang: hari kerja, upah, potong kasbon, diterima.",
       kelompok:"Tukang dan kenek dipisah, ada subtotal masing-masing.",
       kategori:"Total per bidang pemborong, tukang+kenek digabung — ini yang dibayar ke pemborong.",
@@ -1056,7 +1088,7 @@ function vRekap(){
       Sisa kasbon lanjut ke minggu berikutnya.</p>
     <div class="ekspor-baris">
       <button onclick="eksporExcel('${r.senin}')">📗 Ekspor Excel (.xlsx)</button>
-      <button onclick="eksporPdf('${r.senin}')">📕 Ekspor PDF (template Excel)</button>
+      <button class="sekunder" onclick="eksporPdf('${r.senin}')">📕 Ekspor PDF (template Excel)</button>
     </div>
     <details class="lipat"><summary>📅 Ekspor rentang tanggal bebas</summary>
       <div class="grid">
@@ -1064,7 +1096,7 @@ function vRekap(){
         <label>Sampai tanggal<input id="rentangSampai" type="date" value="${r.akhir}"></label>
       </div>
       <div class="ekspor-baris">
-        <button class="sekunder" onclick="eksporExcelRentang()">📗 Excel rentang ini</button>
+        <button onclick="eksporExcelRentang()">📗 Excel rentang ini</button>
         <button class="sekunder" onclick="eksporPdfRentang()">📕 PDF rentang ini</button>
       </div>
     </details>
