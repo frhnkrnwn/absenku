@@ -707,26 +707,35 @@ function buatXlsxDari(r,mode){
     gabung:["A1:"+hurufAkhir+"1","A2:"+hurufAkhir+"2"],bekuBaris:4,tinggi:{0:26,3:34}});
   const sheetRincian=sheetXml(barisExcelRincian(r),{
     lebar:[15,11,24,20,12,12,14,11,15,16,16,16,15,16,26],gabung:["A1:O1"],bekuBaris:3,tinggi:{0:26,2:34}});
-  // lengkap: Absen per orang + Ringkasan + Rincian
-  // ringkas: Ringkasan + Rincian + Kelompok | kelompok: Kelompok + Ringkasan + Rincian
+  // Semua mode selalu membawa sheet Absen (hari+tanggal+jam per orang,
+  // seperti template Farhan) + Ringkasan + Rincian Harian.
   const sheetRingkasan=sheet2;
-  const sheet1=mode==="ringkas"?sheetRingkasan:mode==="kelompok"?sheetKelompok
-    :mode==="kategori"?sheetKategori:mode==="peran"?sheetPeran:sheetTemplate;
-  const sheet2isi=mode==="ringkas"||mode==="kategori"||mode==="peran"?sheetKelompok:sheetRingkasan;
-  const sheet3=mode==="kategori"||mode==="peran"?sheetRingkasan:sheetRincian;
+  const utama=mode==="ringkas"?["Ringkasan",sheetRingkasan]
+    :mode==="kelompok"?["Per Kelompok",sheetKelompok]
+    :mode==="kategori"?["Kategori Pemborong",sheetKategori]
+    :mode==="peran"?["Per Peran",sheetPeran]:["Absen",sheetTemplate];
+  const daftarSheet=[utama];
+  if(utama[0]!=="Absen")daftarSheet.push(["Absen",sheetTemplate]);
+  if(utama[0]!=="Ringkasan")daftarSheet.push(["Ringkasan",sheetRingkasan]);
+  daftarSheet.push(["Rincian Harian",sheetRincian]);
+  const isiTypes=daftarSheet.map((_,i)=>
+    `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("");
+  const isiWorkbook=daftarSheet.map(([nama],i)=>
+    `<sheet name="${nama}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join("");
+  const isiRels=daftarSheet.map((_,i)=>
+    `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join("")
+    +`<Relationship Id="rId${daftarSheet.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`;
   return zipStore([
     {nama:"[Content_Types].xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${isiTypes}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
     {nama:"_rels/.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
     {nama:"xl/workbook.xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${mode==="ringkas"?"Ringkasan":mode==="kelompok"?"Per Kelompok":mode==="kategori"?"Kategori Pemborong":mode==="peran"?"Per Peran":"Absen"}" sheetId="1" r:id="rId1"/><sheet name="${mode==="ringkas"||mode==="kategori"||mode==="peran"?"Per Kelompok":"Ringkasan"}" sheetId="2" r:id="rId2"/><sheet name="${mode==="kategori"||mode==="peran"?"Ringkasan":"Rincian Harian"}" sheetId="3" r:id="rId3"/></sheets></workbook>`},
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${isiWorkbook}</sheets></workbook>`},
     {nama:"xl/_rels/workbook.xml.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/><Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${isiRels}</Relationships>`},
     {nama:"xl/styles.xml",isi:stylesXml()},
-    {nama:"xl/worksheets/sheet1.xml",isi:sheet1},
-    {nama:"xl/worksheets/sheet2.xml",isi:sheet2isi},
-    {nama:"xl/worksheets/sheet3.xml",isi:sheet3},
+    ...daftarSheet.map(([,isi],i)=>({nama:`xl/worksheets/sheet${i+1}.xml`,isi})),
   ]);
 }
 function unduh(nama,blob){
