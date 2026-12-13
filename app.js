@@ -861,7 +861,7 @@ function dataDemo(){
     }
   });
   return{pekerja,absen,kasbon:[],bayar:[],
-    set:{...bawaan().set,namaUsaha:"Demo Rekap Absen",jamStandar:7}};
+    set:{...bawaan().set,namaUsaha:"",jamStandar:7}};
 }
 
 /* ---------- tampilan ---------- */
