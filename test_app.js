@@ -64,3 +64,11 @@ const xlsx=app.buatXlsx("2026-12-07");
 assert.strictEqual(xlsx[0],0x50);assert.strictEqual(xlsx[1],0x4B);
 fs.writeFileSync("/tmp/rekap-tes.xlsx",xlsx);
 console.log("SEMUA TES LULUS");
+
+// jam masuk-keluar -> pecahan
+assert.deepStrictEqual(app.pecahanDariJam("08:00","16:00",1,7),{jamBersih:7,pecahan:1,jamStandar:7});
+assert.strictEqual(app.pecahanDariJam("08:00","12:00",0,7).pecahan,0.5); // 4 jam -> 0,57 -> 0,5
+assert.strictEqual(app.pecahanDariJam("08:00","20:00",1,7).pecahan,1.5); // 11 jam bersih
+assert.strictEqual(app.pecahanDariJam("22:00","06:00",1,7).pecahan,1);   // lewat tengah malam
+assert.strictEqual(app.pecahanDariJam("08:00","",0,7),null);
+console.log("TES JAM MASUK-KELUAR LULUS");

@@ -16,7 +16,7 @@ let seninRekap=seninDari(hariIni());
 let editPekerjaId=null;
 
 function bawaan(){return{pekerja:[],absen:[],kasbon:[],bayar:[],
-  set:{namaUsaha:"",hariGajian:6,tema:"terang",huruf:"normal"}}}
+  set:{namaUsaha:"",hariGajian:6,tema:"terang",huruf:"normal",jamStandar:7}}}
 function muat(){
   try{const raw=localStorage.getItem(KUNCI);if(!raw)return bawaan();
     const s=JSON.parse(raw);const b=bawaan();
@@ -52,6 +52,20 @@ function upahAbsen(a){ // pecahan x upah snapshot + lembur jam (upah/7 per jam, 
   const kotor=Math.round(pec*upah);
   const lemburRp=Math.round(lemburJam*(upah/7));
   return{pecahan:pec,kotor,lemburJam,lemburRp,total:kotor+lemburRp};
+}
+/* Jam masuk-keluar -> pecahan hari. Standar 1 hari = jamStandar (bawaan 7 jam,
+   sama seperti BangunKu), dibulatkan per seperempat hari, maks 2 hari.
+   Keluar lebih kecil dari masuk = lewat tengah malam. */
+function pecahanDariJam(jamMasuk,jamKeluar,istirahatJam=0,jamStandar=7){
+  const keMenit=j=>{const m=/^(\d{1,2}):(\d{2})$/.exec(String(j||""));
+    return m?(+m[1])*60+(+m[2]):null};
+  const masuk=keMenit(jamMasuk),keluar0=keMenit(jamKeluar);
+  if(masuk==null||keluar0==null)return null;
+  let keluar=keluar0;if(keluar<=masuk)keluar+=24*60;
+  const bersihJam=Math.max(0,(keluar-masuk)/60-(+istirahatJam||0));
+  const standar=+jamStandar>0?+jamStandar:7;
+  const pecahan=Math.min(2,Math.round(bersihJam/standar*4)/4);
+  return{jamBersih:Math.round(bersihJam*100)/100,pecahan,jamStandar:standar};
 }
 function kasbonSisa(pekerjaId,sampaiTanggal){
   return S.kasbon.filter(k=>k.pekerjaId===pekerjaId&&k.sisa>0&&(!sampaiTanggal||k.tanggal<=sampaiTanggal))
@@ -241,7 +255,7 @@ function barisExcelRekap(r){
 }
 function barisExcelRincian(r){
   const baris=[[{v:"RINCIAN ABSEN HARIAN — "+tglSingkat(r.senin)+" s/d "+tglSingkat(r.akhir),s:ST.judul}],[],
-    ["Tanggal","Hari","Nama","Bidang / Jabatan","Hari Kerja","Upah / Hari","Upah","Lembur (jam)","Lembur (Rp)","Total","Catatan"]
+    ["Tanggal","Hari","Nama","Bidang / Jabatan","Jam Masuk","Jam Keluar","Istirahat (jam)","Hari Kerja","Upah / Hari","Upah","Lembur (jam)","Lembur (Rp)","Total","Catatan"]
       .map(h=>({v:h,s:ST.header}))];
   const semua=S.absen.filter(a=>a.tanggal>=r.senin&&a.tanggal<=r.akhir)
     .sort((a,b)=>a.tanggal<b.tanggal?-1:a.tanggal>b.tanggal?1:0);
@@ -250,6 +264,8 @@ function barisExcelRincian(r){
     const h=upahAbsen(a),d=parseIso(a.tanggal);
     baris.push([{v:tglSingkat(a.tanggal),s:ST.teks},{v:HARI[d.getDay()],s:ST.teks},
       {v:org.nama,s:ST.nama},{v:org.bidang||"-",s:ST.teks},
+      {v:a.jamMasuk||"",s:ST.tengah},{v:a.jamKeluar||"",s:ST.tengah},
+      {v:a.istirahatJam??"",t:a.istirahatJam==null?"s":"n",s:ST.tengah},
       {v:h.pecahan,t:"n",s:ST.tengah},{v:a.upahSnapshot,t:"n",s:ST.uang},
       {v:h.kotor,t:"n",s:ST.uang},{v:h.lemburJam,t:"n",s:ST.tengah},
       {v:h.lemburRp,t:"n",s:ST.uang},{v:h.total,t:"n",s:ST.uangTebal},
@@ -263,7 +279,7 @@ function buatXlsx(senin){
     lebar:[6,24,20,7,7,7,7,7,7,7,11,15,16,14,16,17],
     gabung:["A1:P1","A2:P2"],bekuBaris:4,tinggi:{0:26,3:34}});
   const sheet2=sheetXml(barisExcelRincian(r),{
-    lebar:[15,11,24,20,11,15,16,13,15,16,26],gabung:["A1:K1"],bekuBaris:3,tinggi:{0:26,2:34}});
+    lebar:[15,11,24,20,12,12,14,11,15,16,13,15,16,26],gabung:["A1:N1"],bekuBaris:3,tinggi:{0:26,2:34}});
   return zipStore([
     {nama:"[Content_Types].xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
@@ -368,6 +384,18 @@ function kartuAbsenOrang(org,tanggal){
     <div class="nama-orang">${esc(org.nama)}</div>
     <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
     <div class="chip-baris">${chips}</div>
+    <div class="grid">
+      <label>Jam masuk<input type="time" value="${esc(a?a.jamMasuk||"":"")}"
+        onchange="ubahJamOrang('${org.id}','${tanggal}','jamMasuk',this.value)"></label>
+      <label>Jam keluar<input type="time" value="${esc(a?a.jamKeluar||"":"")}"
+        onchange="ubahJamOrang('${org.id}','${tanggal}','jamKeluar',this.value)"></label>
+    </div>
+    <label>Istirahat (jam)<input type="number" inputmode="decimal" min="0" step="0.5"
+      value="${a?a.istirahatJam??"":""}" placeholder="mis. 1"
+      onchange="ubahJamOrang('${org.id}','${tanggal}','istirahatJam',this.value)"></label>
+    ${a&&a.jamMasuk&&a.jamKeluar?`<p class="label">Kerja bersih ${fmtHari(pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar).jamBersih)} jam
+      = ${fmtHari(pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar).pecahan)} hari
+      (1 hari = ${fmtHari(S.set.jamStandar||7)} jam). Ketuk tombol hari di atas kalau mau ubah manual.</p>`:""}
     ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>
     <label>Lembur (jam) — upah lembur per jam = upah harian ÷ 7
       <input type="number" inputmode="decimal" min="0" step="0.5" value="${a.lemburJam||""}"
@@ -376,7 +404,7 @@ function kartuAbsenOrang(org,tanggal){
     <label>Catatan (boleh kosong)
       <input value="${esc(a.catatan||"")}" placeholder="mis. pulang cepat, kerja di lantai 2"
         onchange="ubahCatatanAbsen('${a.id}',this.value)"></label>`
-    :`<div class="label">Belum diabsen — ketuk tombol harinya.</div>`}
+    :`<div class="label">Belum diabsen — ketuk tombol harinya, atau isi jam masuk–keluar di atas.</div>`}
   </div>`;
 }
 function vAbsen(){
@@ -408,6 +436,26 @@ if(typeof window!=="undefined")window.ketukPecahan=(pekerjaId,tanggal,pecahan)=>
     S.absen.push(a);}
   simpan();render();
   toast(`${org.nama}: ${pecahan===0?"tidak masuk":fmtHari(pecahan)+" hari"} — ${rp(upahAbsen(a).total)}`);
+};
+if(typeof window!=="undefined")window.ubahJam=(id,field,nilai)=>{
+  const a=S.absen.find(x=>x.id===id);if(!a)return;
+  a[field]=field==="istirahatJam"?Math.max(0,+nilai||0):nilai;
+  const org=pekerjaById(a.pekerjaId);
+  if(a.jamMasuk&&a.jamKeluar){
+    const h=pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar);
+    if(h){a.pecahan=h.pecahan;if(h.pecahan>1||h.pecahan===0)a.lemburJam=0;
+      simpan();render();
+      toast(`${org?org.nama:""}: ${a.jamMasuk}–${a.jamKeluar} = ${fmtHari(h.jamBersih)} jam bersih = ${fmtHari(h.pecahan)} hari — ${rp(upahAbsen(a).total)}`);
+      return;}
+  }
+  simpan();render();
+};
+if(typeof window!=="undefined")window.ubahJamOrang=(pekerjaId,tanggal,field,nilai)=>{
+  const org=pekerjaById(pekerjaId);if(!org)return;
+  let a=absenDi(pekerjaId,tanggal);
+  if(!a){a={id:uid(),pekerjaId,tanggal,pecahan:0,lemburJam:0,upahSnapshot:org.upah,catatan:""};
+    S.absen.push(a);}
+  window.ubahJam(a.id,field,nilai);
 };
 if(typeof window!=="undefined")window.ubahLembur=(id,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
   a.lemburJam=Math.max(0,+nilai||0);simpan();render()};
@@ -556,6 +604,9 @@ function vLainnya(){
       <input id="setUsaha" value="${esc(S.set.namaUsaha)}" placeholder="mis. Proyek Rumah Pak Budi"></label>
     <label>Hari gajian
       <select id="setGajian">${HARI.map((h,i)=>`<option value="${i}" ${S.set.hariGajian===i?"selected":""}>${h}</option>`).join("")}</select></label>
+    <label>Jam kerja standar 1 hari (buat hitung jam masuk–keluar)
+      <input id="setJamStandar" type="number" inputmode="decimal" min="1" step="0.5"
+        value="${S.set.jamStandar||7}"></label>
     <label>Tampilan
       <select id="setTema">
         <option value="terang" ${S.set.tema==="terang"?"selected":""}>Terang</option>
@@ -577,7 +628,7 @@ function vLainnya(){
   </div>
   <div class="kartu"><h2>Cara pakai</h2>
     <p class="besar">1. Tambah pekerja di menu Pekerja — bidang/jabatan ketik sendiri.<br>
-    2. Tiap hari ketuk pecahan hari tiap orang di menu Absen (tidak masuk, 0,5, 1, 1,5, atau 2 hari).<br>
+    2. Tiap hari ketuk pecahan hari tiap orang di menu Absen (tidak masuk, 0,5, 1, 1,5, atau 2 hari), atau isi jam masuk–jam keluar dan istirahatnya, pecahan harinya kehitung otomatis.<br>
     3. Kasbon dicatat di menu Rekap, dipotong otomatis dari gajian.<br>
     4. Rekap mingguan terhitung otomatis Senin–Minggu. Ekspor Excel (.xlsx, ada rincian harian)
        atau PDF dengan template tabel Excel yang sama persis.<br>
@@ -588,6 +639,7 @@ if(typeof window!=="undefined")window.simpanPengaturan=()=>{
   S.set.namaUsaha=$("#setUsaha").value.trim();
   S.set.hariGajian=+$("#setGajian").value;
   S.set.tema=$("#setTema").value;S.set.huruf=$("#setHuruf").value;
+  S.set.jamStandar=Math.max(1,+$("#setJamStandar").value||7);
   simpan();terapkanTema();render();toast("Pengaturan tersimpan");
 };
 if(typeof window!=="undefined")window.unduhCadangan=()=>unduh("cadangan-absenku-"+hariIni()+".json",
@@ -630,6 +682,6 @@ if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
     navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 if(typeof module!=="undefined"&&module.exports){
-  module.exports={rekapMinggu,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
+  module.exports={pecahanDariJam,rekapMinggu,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
     seninDari,tambahHari,zipStore,crc32,_setS:v=>{S=v},_getS:()=>S};
 }

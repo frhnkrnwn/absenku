@@ -5,7 +5,7 @@ Jalan offline, data tersimpan di HP/browser masing-masing (localStorage).
 
 ## Fitur
 - **Pekerja**: tambah/ubah/istirahatkan/hapus. Bidang/jabatan **diketik sendiri** — tidak ada daftar bawaan.
-- **Absen harian**: kartu per orang, ketuk pecahan hari (tidak masuk / 0,5 / 1 / 1,5 / 2), lembur jam, catatan, tombol "semua masuk 1 hari".
+- **Absen harian**: kartu per orang, ketuk pecahan hari (tidak masuk / 0,5 / 1 / 1,5 / 2), jam masuk–jam keluar + istirahat (pecahan hari kehitung otomatis, 1 hari = 7 jam standar bisa diubah), lembur jam, catatan, tombol "semua masuk 1 hari".
 - **Kasbon**: dicatat per orang, dipotong otomatis di rekap mingguan (paling lama dulu, maks sebesar upah minggu itu).
 - **Rekap mingguan otomatis** Senin–Minggu: hari per hari, total hari, upah kotor, lembur, potong kasbon, diterima, total semua.
 - **Tandai sudah dibayar**: potongan kasbon jadi permanen, bisa dibatalkan.
