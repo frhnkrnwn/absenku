@@ -758,6 +758,10 @@ function kartuAbsenOrang(org,tanggal){
       <label>Jam keluar<input type="time" value="${esc(a?a.jamKeluar||"":"")}"
         onchange="ubahJamOrang('${org.id}','${tanggal}','jamKeluar',this.value)"></label>
     </div>
+    <div class="baris-tombol">
+      <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamMasuk')">🟢 Masuk sekarang</button>
+      <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamKeluar')">🔴 Pulang sekarang</button>
+    </div>
     <label>Istirahat (jam)<input type="number" inputmode="decimal" min="0" step="0.5"
       value="${a?a.istirahatJam??"":""}" placeholder="mis. 1"
       onchange="ubahJamOrang('${org.id}','${tanggal}','istirahatJam',this.value)"></label>
@@ -846,7 +850,12 @@ if(typeof window!=="undefined")window.ubahJamOrang=(pekerjaId,tanggal,field,nila
     S.absen.push(a);}
   window.ubahJam(a.id,field,nilai);
 };
-if(typeof window!=="undefined")window.ubahLemburHari=(id,field,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
+if(typeof window!=="undefined")if(typeof window!=="undefined")window.jamSekarang=(pekerjaId,tanggal,field)=>{
+  const d=new Date();
+  const jam=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  window.ubahJamOrang(pekerjaId,tanggal,field,jam);
+};
+window.ubahLemburHari=(id,field,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
   a[field]=Math.max(0,+nilai||0);simpan();render()};
 if(typeof window!=="undefined")window.ubahCatatanAbsen=(id,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
   a.catatan=nilai;simpan();toast("Catatan tersimpan")};
