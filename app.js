@@ -21,7 +21,7 @@ function sabtuBerikutnya(dari){
   return tambahHari(dari,tambah);
 }
 let editPekerjaId=null;
-let modeLaporan="ringkas"; // lengkap | ringkas | kelompok
+let modeLaporan="lengkap"; // lengkap | ringkas | kelompok
 let filterAbsen="semua"; // semua | tukang | kenek | tidak-masuk | belum
 
 function bawaan(){return{pekerja:[],absen:[],kasbon:[],bayar:[],
@@ -774,15 +774,6 @@ function eksporPdf(senin){eksporPdfDari(rekapMinggu(senin))}
 function eksporPdfDari(r){
   if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
   const kop=kopRekap(r);
-  if(modeLaporan==="ringkas"||modeLaporan==="kelompok"||modeLaporan==="kategori"||modeLaporan==="peran"){
-    const isi=modeLaporan==="ringkas"?tabelRekapHtml(r):modeLaporan==="kategori"?tabelKategoriHtml(r):modeLaporan==="peran"?tabelPeranHtml(r):tabelKelompokHtml(r);
-    $("#areaCetak").innerHTML=`<div class="kop"><h1>${esc(kop.judul)}</h1><p>${esc(kop.sub)}</p></div>
-      ${isi}
-      <div class="ttd"><div>Mengetahui / Mandor,<div class="garis">( ............................ )</div></div>
-      <div>Penerima,<div class="garis">( ............................ )</div></div></div>`;
-    toast("Pilih 'Simpan sebagai PDF' di layar cetak");
-    setTimeout(()=>window.print(),350);return;
-  }
   const blok=r.baris.map(b=>`
     <table class="blok-orang"><thead>
       <tr><th rowspan="2">NAMA</th><th rowspan="2">HARI</th><th rowspan="2">TANGGAL</th>
