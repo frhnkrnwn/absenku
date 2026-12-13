@@ -865,7 +865,6 @@ function vBeranda(){
     Pilih perannya (tukang, kenek, pengawas), isi nama dan upah per hari.
     Sesudah itu absen dan rekap gajian jalan sendiri.</p>
     <button class="tombol-besar" onclick="keView('pekerja')">➕ Tambah pekerja</button>
-    <button class="sekunder tombol-besar" onclick="isiDemo()">Lihat contoh demo dulu</button>
   </div>`;
   return`<h1>Beranda</h1>
   <div class="kartu">
@@ -1326,18 +1325,23 @@ function vLainnya(){
     jadi bisa dipulihkan kapan pun. Pengaturan jam & hari gajian tetap.</p>
     <button class="bahaya tombol-besar" onclick="mulaiProyekBaru()">🗑️ Hapus semuanya — mulai proyek baru</button>
   </div>
-  <div class="kartu"><h2>Data demo</h2>
-    <p class="besar">18 orang bernama (sipil, listrik, plafon + keneknya, plus 1 pengawas), masuk 6–11 Des 2026,
-    ada yang tidak masuk, setengah hari, dan lembur sore/pagi.</p>
-    <button class="sekunder tombol-besar" onclick="isiDemo()">👥 Isi data demo</button>
-  </div>
-  <div class="kartu"><h2>Cara pakai</h2>
-    <p class="besar">1. Tambah pekerja di menu Pekerja — pilih dulu perannya (tukang, kenek, pengawas, atau lainnya), bidang/jabatan ketik sendiri. Peran bisa dihitung sendiri lewat filter Absen dan laporan Per peran.<br>
-    2. Tiap hari ketuk pecahan hari tiap orang di menu Absen (tidak masuk, 0,5, 1, 1,5, atau 2 hari), atau isi jam masuk–jam keluar dan istirahatnya, pecahan harinya kehitung otomatis.<br>
-    3. Kasbon dicatat di menu Rekap, dipotong otomatis dari gajian.<br>
-    4. Rekap mingguan terhitung otomatis Senin–Minggu. Ekspor Excel (.xlsx, ada rincian harian)
-       atau PDF dengan template tabel Excel yang sama persis.<br>
-    5. Sesudah gajian dibayar, ketuk "Tandai sudah dibayar" supaya potongan kasbon permanen.</p>
+  <div class="kartu"><h2>Bantuan — cara pakai</h2>
+    <p class="besar"><strong>1. Tambah pekerja</strong> di menu Pekerja. Pilih dulu perannya:
+    tukang, kenek, pengawas, atau lainnya. Bidang ketik sendiri, isi upah per hari.</p>
+    <p class="besar"><strong>2. Absen tiap hari</strong> di menu Absen. Ketuk pecahan harinya
+    (tidak masuk, 0,5, 1, 1,5, 2 hari), atau ketuk Masuk sekarang / Pulang sekarang —
+    jamnya kehitung sendiri, termasuk lembur sore dan pagi.</p>
+    <p class="besar"><strong>3. Kasbon</strong> dicatat di menu Rekap. Dipotong otomatis
+    dari gajian orang itu saja, tidak menyebar ke orang lain.</p>
+    <p class="besar"><strong>4. Rekap & ekspor</strong> di menu Rekap. Gajian mingguan
+    kehitung otomatis. Bisa dihitung per peran (tukang doang, pengawas doang),
+    per pemborong, atau lengkap per hari. Ekspor Excel atau PDF buat dikirim.</p>
+    <p class="besar"><strong>5. Sesudah dibayar</strong>, ketuk "Tandai sudah dibayar"
+    supaya potongan kasbon permanen.</p>
+    <p class="besar"><strong>Ganti proyek?</strong> Pakai "Hapus semuanya — mulai proyek
+    baru" di atas. Cadangan data lama terunduh otomatis dulu.</p>
+    <p class="besar"><strong>Data aman:</strong> tersimpan otomatis di HP ini, bisa offline.
+    Unduh cadangan berkala, terutama sebelum ganti HP.</p>
   </div>`;
 }
 if(typeof window!=="undefined")window.simpanPengaturan=()=>{
