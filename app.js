@@ -78,6 +78,8 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rp=n=>"Rp"+Math.round(+n||0).toLocaleString("id-ID");
+const angkaDariNominal=v=>+String(v||"").replace(/[^0-9]/g,"")||0;
+const nominalTitik=v=>{const n=angkaDariNominal(v);return n?n.toLocaleString("id-ID"):""};
 const fmtHari=n=>String(Math.round((+n||0)*100)/100).replace(".",",");
 function toast(pesan){const t=$("#toast");if(!t)return;t.textContent=pesan;
   t.classList.add("tampil");clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove("tampil"),3200)}
@@ -333,8 +335,7 @@ function kopRekap(r){
   const usaha=(S.set.namaUsaha||"").trim();
   const periode=periodeTeks(r.senin,r.akhir);
   return{judul:usaha?usaha+" — "+periode:"Rekap Gajian — "+periode,
-    sub:`Gajian hari ${HARI[S.set.hariGajian]}`+
-      (r.sudahBayar?` · Sudah dibayar ${tglSingkat(r.sudahBayar.tanggalBayar)}`:"")};
+    sub:r.sudahBayar?`Sudah dibayar ${tglSingkat(r.sudahBayar.tanggalBayar)}`:""};
 }
 function kolomRekap(r){
   return["No","Nama","Bidang / Jabatan",
