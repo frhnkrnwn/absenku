@@ -1,0 +1,635 @@
+"use strict";
+/* AbsenKu — khusus absen & rekap gajian mingguan.
+   Gaya & pola sama seperti BangunKu: kartu per orang, chip pecahan hari
+   0 / 0,5 / 1 / 1,5 / 2, kasbon dipotong otomatis, data lokal offline.
+   Bidang/jabatan pekerja DIKETIK SENDIRI — tidak ada daftar bawaan. */
+const KUNCI="absenku-v1";
+const HARI=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+const HARI_SINGKAT=["Min","Sen","Sel","Rab","Kam","Jum","Sab"];
+const BULAN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const PECAHAN=[0,0.5,1,1.5,2];
+
+let S=muat();
+let view="beranda";
+let tanggalAbsen=hariIni();
+let seninRekap=seninDari(hariIni());
+let editPekerjaId=null;
+
+function bawaan(){return{pekerja:[],absen:[],kasbon:[],bayar:[],
+  set:{namaUsaha:"",hariGajian:6,tema:"terang",huruf:"normal"}}}
+function muat(){
+  try{const raw=localStorage.getItem(KUNCI);if(!raw)return bawaan();
+    const s=JSON.parse(raw);const b=bawaan();
+    return{pekerja:s.pekerja||[],absen:s.absen||[],kasbon:s.kasbon||[],
+      bayar:s.bayar||[],set:{...b.set,...(s.set||{})}};}
+  catch(e){return bawaan()}
+}
+function simpan(){try{localStorage.setItem(KUNCI,JSON.stringify(S))}catch(e){}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rp=n=>"Rp"+Math.round(+n||0).toLocaleString("id-ID");
+const fmtHari=n=>String(Math.round((+n||0)*100)/100).replace(".",",");
+function toast(pesan){const t=$("#toast");if(!t)return;t.textContent=pesan;
+  t.classList.add("tampil");clearTimeout(t._x);t._x=setTimeout(()=>t.classList.remove("tampil"),3200)}
+
+/* ---------- tanggal ---------- */
+function isoDari(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function hariIni(){return isoDari(new Date())}
+function parseIso(iso){const[a,b,c]=String(iso).split("-").map(Number);return new Date(a,(b||1)-1,c||1)}
+function tambahHari(iso,n){const d=parseIso(iso);d.setDate(d.getDate()+n);return isoDari(d)}
+function seninDari(iso){const d=parseIso(iso);const geser=(d.getDay()+6)%7;d.setDate(d.getDate()-geser);return isoDari(d)}
+function tglPanjang(iso){const d=parseIso(iso);return HARI[d.getDay()]+", "+d.getDate()+" "+BULAN[d.getMonth()]+" "+d.getFullYear()}
+function tglSingkat(iso){const d=parseIso(iso);return d.getDate()+" "+BULAN[d.getMonth()].slice(0,3)+" "+d.getFullYear()}
+function tanggalMinggu(senin){return[0,1,2,3,4,5,6].map(i=>tambahHari(senin,i))} // Sen..Min
+
+/* ---------- hitungan inti ---------- */
+const pekerjaById=id=>S.pekerja.find(p=>p.id===id);
+function absenDi(pekerjaId,tanggal){return S.absen.find(a=>a.pekerjaId===pekerjaId&&a.tanggal===tanggal)}
+function upahAbsen(a){ // pecahan x upah snapshot + lembur jam (upah/7 per jam, datar)
+  const pec=+a.pecahan||0,upah=+a.upahSnapshot||0;
+  const lemburJam=pec>0&&pec<=1?(+a.lemburJam||0):0; // 1,5/2 sudah termasuk lembur
+  const kotor=Math.round(pec*upah);
+  const lemburRp=Math.round(lemburJam*(upah/7));
+  return{pecahan:pec,kotor,lemburJam,lemburRp,total:kotor+lemburRp};
+}
+function kasbonSisa(pekerjaId,sampaiTanggal){
+  return S.kasbon.filter(k=>k.pekerjaId===pekerjaId&&k.sisa>0&&(!sampaiTanggal||k.tanggal<=sampaiTanggal))
+    .sort((a,b)=>a.tanggal<b.tanggal?-1:1);
+}
+function bayarMinggu(senin){return S.bayar.find(b=>b.senin===senin)}
+
+/* Rekap satu minggu (Senin..Minggu). Kasbon dipotong otomatis dari yang
+   paling lama, tidak melebihi upah minggu itu. Kalau minggu sudah ditandai
+   dibayar, potongan memakai catatan pembayaran (kasbon sudah berkurang). */
+function rekapMinggu(senin){
+  const tanggal=tanggalMinggu(senin),akhir=tanggal[6];
+  const sudahBayar=bayarMinggu(senin);
+  const baris=[];
+  for(const org of S.pekerja){
+    const perHari=tanggal.map(t=>{const a=absenDi(org.id,t);
+      return a?{tanggal:t,...upahAbsen(a)}:{tanggal:t,pecahan:0,kotor:0,lemburJam:0,lemburRp:0,total:0}});
+    const adaAbsen=perHari.some(h=>h.pecahan>0||h.lemburJam>0);
+    if(!org.aktif&&!adaAbsen)continue;
+    const totalHari=Math.round(perHari.reduce((t,h)=>t+h.pecahan,0)*100)/100;
+    const kotor=perHari.reduce((t,h)=>t+h.kotor,0);
+    const lemburJam=Math.round(perHari.reduce((t,h)=>t+h.lemburJam,0)*100)/100;
+    const lemburRp=perHari.reduce((t,h)=>t+h.lemburRp,0);
+    const hak=kotor+lemburRp;
+    let potongKasbon=0,alokasi=[];
+    if(sudahBayar){
+      const r=(sudahBayar.rincian||[]).find(x=>x.pekerjaId===org.id);
+      alokasi=r?r.potong||[]:[];potongKasbon=alokasi.reduce((t,x)=>t+x.jumlah,0);
+    }else{
+      let sisaHak=hak;
+      for(const k of kasbonSisa(org.id,akhir)){
+        if(sisaHak<=0)break;
+        const ambil=Math.min(k.sisa,sisaHak);
+        alokasi.push({kasbonId:k.id,jumlah:ambil});potongKasbon+=ambil;sisaHak-=ambil;
+      }
+    }
+    baris.push({pekerja:org,perHari,totalHari,kotor,lemburJam,lemburRp,hak,
+      potongKasbon,alokasi,bersih:hak-potongKasbon,
+      sisaKasbon:kasbonSisa(org.id).reduce((t,k)=>t+k.sisa,0)});
+  }
+  const total={totalHari:Math.round(baris.reduce((t,b)=>t+b.totalHari,0)*100)/100,
+    kotor:baris.reduce((t,b)=>t+b.kotor,0),lemburRp:baris.reduce((t,b)=>t+b.lemburRp,0),
+    hak:baris.reduce((t,b)=>t+b.hak,0),potongKasbon:baris.reduce((t,b)=>t+b.potongKasbon,0),
+    bersih:baris.reduce((t,b)=>t+b.bersih,0)};
+  return{senin,akhir,tanggal,baris,total,sudahBayar:sudahBayar||null};
+}
+
+function tandaiDibayar(senin){
+  if(bayarMinggu(senin))return null;
+  const r=rekapMinggu(senin);
+  const rincian=r.baris.map(b=>({pekerjaId:b.pekerja.id,bersih:b.bersih,potong:b.alokasi}));
+  for(const b of r.baris)for(const al of b.alokasi){
+    const k=S.kasbon.find(x=>x.id===al.kasbonId);if(k)k.sisa=Math.max(0,k.sisa-al.jumlah);}
+  const catatan={id:uid(),senin,tanggalBayar:hariIni(),total:r.total.bersih,rincian};
+  S.bayar.push(catatan);simpan();return catatan;
+}
+function batalkanBayar(senin){
+  const b=bayarMinggu(senin);if(!b)return false;
+  for(const r of b.rincian||[])for(const al of r.potong||[]){
+    const k=S.kasbon.find(x=>x.id===al.kasbonId);if(k)k.sisa+=al.jumlah;}
+  S.bayar=S.bayar.filter(x=>x.id!==b.id);simpan();return true;
+}
+
+/* ---------- ekspor Excel (.xlsx asli, tanpa library) ---------- */
+function crc32(bytes){let tabel=crc32._t;
+  if(!tabel){tabel=crc32._t=[];for(let n=0;n<256;n++){let c=n;
+    for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;tabel[n]=c>>>0}}
+  let c=0xFFFFFFFF;for(const b of bytes)c=tabel[(c^b)&0xFF]^(c>>>8);
+  return(c^0xFFFFFFFF)>>>0}
+function zipStore(berkas){ // berkas: [{nama, isi(string)}] -> Uint8Array zip tanpa kompresi
+  const enc=new TextEncoder();const potongan=[];const pusat=[];let offset=0;
+  const u16=n=>[n&255,(n>>8)&255],u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>24)&255];
+  for(const f of berkas){
+    const nama=enc.encode(f.nama),isi=enc.encode(f.isi),crc=crc32(isi);
+    const lokal=new Uint8Array([0x50,0x4B,3,4,...u16(20),...u16(0x800),...u16(0),
+      ...u16(0),...u16(0x21),...u32(crc),...u32(isi.length),...u32(isi.length),
+      ...u16(nama.length),...u16(0),...nama]);
+    potongan.push(lokal,isi);
+    pusat.push(new Uint8Array([0x50,0x4B,1,2,...u16(20),...u16(20),...u16(0x800),
+      ...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(isi.length),
+      ...u32(isi.length),...u16(nama.length),...u16(0),...u16(0),...u16(0),
+      ...u16(0),...u32(0),...u32(offset),...nama]));
+    offset+=lokal.length+isi.length;
+  }
+  const ukuranPusat=pusat.reduce((t,p)=>t+p.length,0);
+  const akhir=new Uint8Array([0x50,0x4B,5,6,...u16(0),...u16(0),
+    ...u16(berkas.length),...u16(berkas.length),...u32(ukuranPusat),...u32(offset),...u16(0)]);
+  const semua=[...potongan,...pusat,akhir];
+  const out=new Uint8Array(semua.reduce((t,p)=>t+p.length,0));let pos=0;
+  for(const p of semua){out.set(p,pos);pos+=p.length}
+  return out;
+}
+const xmlEsc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function refKolom(i){let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s}
+/* sel: {v, t:"s"|"n", s:indeksStyle} ; baris: array sel; opsi: lebar kolom, gabung, bekuBaris */
+function sheetXml(baris,opsi={}){
+  const cols=(opsi.lebar||[]).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("");
+  const rows=baris.map((sel,r)=>{
+    const cells=sel.map((c,i)=>{if(c==null||c.v===""||c.v==null)return"";
+      const ref=refKolom(i)+(r+1),st=c.s?` s="${c.s}"`:"";
+      return c.t==="n"?`<c r="${ref}"${st}><v>${c.v}</v></c>`
+        :`<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(c.v)}</t></is></c>`}).join("");
+    return`<row r="${r+1}"${opsi.tinggi&&opsi.tinggi[r]?` ht="${opsi.tinggi[r]}" customHeight="1"`:""}>${cells}</row>`}).join("");
+  const gabung=(opsi.gabung||[]).length
+    ?`<mergeCells count="${opsi.gabung.length}">${opsi.gabung.map(g=>`<mergeCell ref="${g}"/>`).join("")}</mergeCells>`:"";
+  const beku=opsi.bekuBaris?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${opsi.bekuBaris}" topLeftCell="A${opsi.bekuBaris+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`:"";
+  return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${beku}<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${cols}</cols><sheetData>${rows}</sheetData>${gabung}<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/><pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5"/></worksheet>`;
+}
+const ST={judul:1,subjudul:2,header:3,teks:4,nama:5,tengah:6,uang:7,uangTebal:8,totalTeks:9,totalTengah:10,totalUang:11};
+function stylesXml(){return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="1"><numFmt numFmtId="164" formatCode="&quot;Rp&quot;#,##0"/></numFmts>
+<fonts count="5">
+<font><sz val="11"/><name val="Calibri"/></font>
+<font><b/><sz val="16"/><name val="Calibri"/></font>
+<font><sz val="11"/><color rgb="FF3D4F61"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><name val="Calibri"/></font>
+</fonts>
+<fills count="4">
+<fill><patternFill patternType="none"/></fill>
+<fill><patternFill patternType="gray125"/></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FF0F2A43"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFFEDD5"/></patternFill></fill>
+</fills>
+<borders count="2">
+<border><left/><right/><top/><bottom/><diagonal/></border>
+<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>
+</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="12">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="4" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="164" fontId="4" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="4" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="center"/></xf>
+<xf numFmtId="164" fontId="4" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"><alignment horizontal="right"/></xf>
+</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`}
+
+function kopRekap(r){
+  const usaha=(S.set.namaUsaha||"").trim();
+  return{judul:(usaha?usaha.toUpperCase()+" — ":"")+"REKAP ABSEN & GAJIAN MINGGUAN",
+    sub:`Periode ${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)} · Gajian hari ${HARI[S.set.hariGajian]}`+
+      (r.sudahBayar?` · SUDAH DIBAYAR ${tglSingkat(r.sudahBayar.tanggalBayar)}`:"")};
+}
+const KOLOM_REKAP=["No","Nama","Bidang / Jabatan","Sen","Sel","Rab","Kam","Jum","Sab","Min",
+  "Total Hari","Upah / Hari","Upah Kotor","Lembur","Potong Kasbon","Diterima"];
+function barisExcelRekap(r){
+  const kop=kopRekap(r);
+  const baris=[
+    [{v:kop.judul,s:ST.judul}],
+    [{v:kop.sub,s:ST.subjudul}],
+    [],
+    KOLOM_REKAP.map(h=>({v:h,s:ST.header})),
+  ];
+  r.baris.forEach((b,i)=>{
+    baris.push([
+      {v:i+1,t:"n",s:ST.tengah},{v:b.pekerja.nama,s:ST.nama},
+      {v:b.pekerja.bidang||"-",s:ST.teks},
+      ...b.perHari.map(h=>({v:h.pecahan||0,t:"n",s:ST.tengah})),
+      {v:b.totalHari,t:"n",s:ST.tengah},
+      {v:b.pekerja.upah,t:"n",s:ST.uang},
+      {v:b.kotor,t:"n",s:ST.uang},
+      {v:b.lemburRp,t:"n",s:ST.uang},
+      {v:b.potongKasbon,t:"n",s:ST.uang},
+      {v:b.bersih,t:"n",s:ST.uangTebal},
+    ]);
+  });
+  baris.push([
+    {v:"",s:ST.totalTeks},{v:"TOTAL",s:ST.totalTeks},{v:"",s:ST.totalTeks},
+    ...[0,1,2,3,4,5,6].map(i=>({v:Math.round(r.baris.reduce((t,b)=>t+b.perHari[i].pecahan,0)*100)/100,t:"n",s:ST.totalTengah})),
+    {v:r.total.totalHari,t:"n",s:ST.totalTengah},{v:"",s:ST.totalTeks},
+    {v:r.total.kotor,t:"n",s:ST.totalUang},{v:r.total.lemburRp,t:"n",s:ST.totalUang},
+    {v:r.total.potongKasbon,t:"n",s:ST.totalUang},{v:r.total.bersih,t:"n",s:ST.totalUang},
+  ]);
+  baris.push([],[],[
+    {v:"Mengetahui / Mandor,",s:ST.teks},null,null,null,null,null,null,null,null,null,null,null,null,null,
+    {v:"Penerima,",s:ST.teks}]);
+  return baris;
+}
+function barisExcelRincian(r){
+  const baris=[[{v:"RINCIAN ABSEN HARIAN — "+tglSingkat(r.senin)+" s/d "+tglSingkat(r.akhir),s:ST.judul}],[],
+    ["Tanggal","Hari","Nama","Bidang / Jabatan","Hari Kerja","Upah / Hari","Upah","Lembur (jam)","Lembur (Rp)","Total","Catatan"]
+      .map(h=>({v:h,s:ST.header}))];
+  const semua=S.absen.filter(a=>a.tanggal>=r.senin&&a.tanggal<=r.akhir)
+    .sort((a,b)=>a.tanggal<b.tanggal?-1:a.tanggal>b.tanggal?1:0);
+  for(const a of semua){
+    const org=pekerjaById(a.pekerjaId);if(!org)continue;
+    const h=upahAbsen(a),d=parseIso(a.tanggal);
+    baris.push([{v:tglSingkat(a.tanggal),s:ST.teks},{v:HARI[d.getDay()],s:ST.teks},
+      {v:org.nama,s:ST.nama},{v:org.bidang||"-",s:ST.teks},
+      {v:h.pecahan,t:"n",s:ST.tengah},{v:a.upahSnapshot,t:"n",s:ST.uang},
+      {v:h.kotor,t:"n",s:ST.uang},{v:h.lemburJam,t:"n",s:ST.tengah},
+      {v:h.lemburRp,t:"n",s:ST.uang},{v:h.total,t:"n",s:ST.uangTebal},
+      {v:a.catatan||"",s:ST.teks}]);
+  }
+  return baris;
+}
+function buatXlsx(senin){
+  const r=rekapMinggu(senin);
+  const sheet1=sheetXml(barisExcelRekap(r),{
+    lebar:[6,24,20,7,7,7,7,7,7,7,11,15,16,14,16,17],
+    gabung:["A1:P1","A2:P2"],bekuBaris:4,tinggi:{0:26,3:34}});
+  const sheet2=sheetXml(barisExcelRincian(r),{
+    lebar:[15,11,24,20,11,15,16,13,15,16,26],gabung:["A1:K1"],bekuBaris:3,tinggi:{0:26,2:34}});
+  return zipStore([
+    {nama:"[Content_Types].xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+    {nama:"_rels/.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {nama:"xl/workbook.xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Rekap Mingguan" sheetId="1" r:id="rId1"/><sheet name="Rincian Harian" sheetId="2" r:id="rId2"/></sheets></workbook>`},
+    {nama:"xl/_rels/workbook.xml.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {nama:"xl/styles.xml",isi:stylesXml()},
+    {nama:"xl/worksheets/sheet1.xml",isi:sheet1},
+    {nama:"xl/worksheets/sheet2.xml",isi:sheet2},
+  ]);
+}
+function unduh(nama,blob){
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nama;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function eksporExcel(senin){
+  const r=rekapMinggu(senin);
+  if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
+  unduh(`rekap-absen-${r.senin}-sd-${r.akhir}.xlsx`,
+    new Blob([buatXlsx(senin)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  toast("Excel terunduh: rekap mingguan + rincian harian");
+}
+/* PDF memakai template Excel yang sama persis: tabel grid, kop, kolom,
+   header navy, baris total — dicetak A4 mendatar, simpan sebagai PDF. */
+function eksporPdf(senin){
+  const r=rekapMinggu(senin);
+  if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
+  const kop=kopRekap(r);
+  const kepala=KOLOM_REKAP.map(h=>`<th>${esc(h)}</th>`).join("");
+  const isi=r.baris.map((b,i)=>`<tr><td>${i+1}</td><td class="nama">${esc(b.pekerja.nama)}</td>
+    <td>${esc(b.pekerja.bidang||"-")}</td>
+    ${b.perHari.map(h=>`<td>${h.pecahan?fmtHari(h.pecahan):"0"}</td>`).join("")}
+    <td><strong>${fmtHari(b.totalHari)}</strong></td>
+    <td class="kanan">${rp(b.pekerja.upah)}</td><td class="kanan">${rp(b.kotor)}</td>
+    <td class="kanan">${rp(b.lemburRp)}</td><td class="kanan">${rp(b.potongKasbon)}</td>
+    <td class="kanan"><strong>${rp(b.bersih)}</strong></td></tr>`).join("");
+  $("#areaCetak").innerHTML=`
+    <div class="kop"><h1>${esc(kop.judul)}</h1><p>${esc(kop.sub)}</p></div>
+    <table><thead><tr>${kepala}</tr></thead><tbody>${isi}
+    <tr class="total"><td></td><td class="nama">TOTAL</td><td></td>
+    ${[0,1,2,3,4,5,6].map(i=>`<td>${fmtHari(r.baris.reduce((t,b)=>t+b.perHari[i].pecahan,0))}</td>`).join("")}
+    <td>${fmtHari(r.total.totalHari)}</td><td></td>
+    <td class="kanan">${rp(r.total.kotor)}</td><td class="kanan">${rp(r.total.lemburRp)}</td>
+    <td class="kanan">${rp(r.total.potongKasbon)}</td><td class="kanan">${rp(r.total.bersih)}</td></tr>
+    </tbody></table>
+    <div class="ttd"><div>Mengetahui / Mandor,<div class="garis">( ............................ )</div></div>
+    <div>Penerima,<div class="garis">( ............................ )</div></div></div>`;
+  toast("Pilih 'Simpan sebagai PDF' di layar cetak");
+  setTimeout(()=>window.print(),350);
+}
+
+/* ---------- tampilan ---------- */
+function terapkanTema(){
+  document.body.classList.toggle("tema-gelap",S.set.tema==="gelap");
+  document.body.classList.toggle("huruf-besar",S.set.huruf==="besar");
+  document.body.classList.toggle("huruf-sangat-besar",S.set.huruf==="sangat-besar");
+}
+function keView(v){view=v;render();window.scrollTo(0,0)}
+if(typeof window!=="undefined")window.keView=keView;
+
+function vBeranda(){
+  const senin=seninDari(hariIni()),r=rekapMinggu(senin);
+  const aktif=S.pekerja.filter(p=>p.aktif);
+  const hariIniAbsen=aktif.map(p=>absenDi(p.id,hariIni())).filter(Boolean);
+  const masukHariIni=hariIniAbsen.filter(a=>a.pecahan>0).length;
+  const sisaKasbon=S.kasbon.filter(k=>k.sisa>0).reduce((t,k)=>t+k.sisa,0);
+  return`<h1>Beranda</h1>
+  <div class="kartu">
+    <div class="label">Minggu ini · ${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)}</div>
+    <div class="total-gajian"><span class="label-total">Total gajian minggu ini${r.sudahBayar?" (sudah dibayar)":""}</span>${rp(r.total.bersih)}</div>
+    <div class="label-nilai"><span>Pekerja aktif</span><span class="nilai">${aktif.length} orang</span></div>
+    <div class="label-nilai"><span>Sudah absen hari ini</span><span class="nilai">${masukHariIni} masuk / ${aktif.length}</span></div>
+    <div class="label-nilai"><span>Total hari kerja minggu ini</span><span class="nilai">${fmtHari(r.total.totalHari)} hari</span></div>
+    <div class="label-nilai"><span>Sisa kasbon semua</span><span class="nilai">${rp(sisaKasbon)}</span></div>
+    <div class="label-nilai"><span>Gajian</span><span class="nilai">hari ${HARI[S.set.hariGajian]}</span></div>
+  </div>
+  <div class="menu-besar">
+    <button onclick="keView('absen')">🗓️<span>Absen hari ini</span></button>
+    <button onclick="keView('rekap')">🧾<span>Rekap mingguan</span></button>
+    <button onclick="keView('pekerja')">👷<span>Tambah pekerja</span></button>
+    <button onclick="eksporExcel('${senin}')">📗<span>Ekspor Excel</span></button>
+    <button onclick="eksporPdf('${senin}')">📕<span>Ekspor PDF</span></button>
+    <button onclick="keView('lainnya')">☰<span>Kasbon & lain</span></button>
+  </div>
+  ${aktif.length?"":`<div class="kartu"><p class="besar"><strong>Belum ada pekerja.</strong>
+    Tambah pekerja dulu — nama, bidang/jabatan ketik sendiri, dan upah per hari.
+    Sesudah itu absen harian dan rekap mingguan jalan otomatis.</p>
+    <button class="tombol-besar" onclick="keView('pekerja')">➕ Tambah pekerja pertama</button></div>`}`;
+}
+
+function kartuAbsenOrang(org,tanggal){
+  const a=absenDi(org.id,tanggal);
+  const pec=a?+a.pecahan||0:null;
+  const h=a?upahAbsen(a):null;
+  const chips=PECAHAN.map(p=>`<button class="chip ${pec===p?"aktif":""}"
+    onclick="ketukPecahan('${org.id}','${tanggal}',${p})">${p===0?"Tidak masuk":fmtHari(p)+" hari"}</button>`).join("");
+  return`<div class="kartu-orang">
+    <div class="nama-orang">${esc(org.nama)}</div>
+    <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
+    <div class="chip-baris">${chips}</div>
+    ${a?`<div class="status-teks">${pec===0?"Tidak masuk":fmtHari(pec)+" hari"} — upah hari ini <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (termasuk lembur ${rp(h.lemburRp)})`:""}</div>
+    <label>Lembur (jam) — upah lembur per jam = upah harian ÷ 7
+      <input type="number" inputmode="decimal" min="0" step="0.5" value="${a.lemburJam||""}"
+        placeholder="0" onchange="ubahLembur('${a.id}',this.value)" ${pec>1||pec===0?"disabled":""}></label>
+    ${pec>1?`<p class="label">Pecahan ${fmtHari(pec)} hari sudah termasuk lembur malam, jam lembur tidak ditambah lagi.</p>`:""}
+    <label>Catatan (boleh kosong)
+      <input value="${esc(a.catatan||"")}" placeholder="mis. pulang cepat, kerja di lantai 2"
+        onchange="ubahCatatanAbsen('${a.id}',this.value)"></label>`
+    :`<div class="label">Belum diabsen — ketuk tombol harinya.</div>`}
+  </div>`;
+}
+function vAbsen(){
+  const aktif=S.pekerja.filter(p=>p.aktif);
+  const semuaMasuk=aktif.length&&aktif.every(p=>{const a=absenDi(p.id,tanggalAbsen);return a&&a.pecahan===1});
+  return`<h1>Absen</h1>
+  <div class="kartu">
+    <label>Tanggal absen
+      <input type="date" value="${tanggalAbsen}" onchange="tanggalAbsen=this.value;render()"></label>
+    <p class="besar"><strong>${tglPanjang(tanggalAbsen)}</strong></p>
+    <div class="baris-tombol">
+      <button class="sekunder" onclick="tanggalAbsen=tambahHari(tanggalAbsen,-1);render()">◀ Kemarin</button>
+      <button class="sekunder" onclick="tanggalAbsen=hariIni();render()">Hari ini</button>
+      <button class="sekunder" onclick="tanggalAbsen=tambahHari(tanggalAbsen,1);render()">Besok ▶</button>
+    </div>
+    ${aktif.length?`<button class="tombol-besar" onclick="absenSemuaSatuHari()" ${semuaMasuk?"disabled":""}>
+      ✅ Semua masuk 1 hari</button>`:""}
+  </div>
+  ${aktif.length?aktif.map(p=>kartuAbsenOrang(p,tanggalAbsen)).join("")
+    :`<div class="kartu"><p class="besar">Belum ada pekerja aktif.</p>
+      <button class="tombol-besar" onclick="keView('pekerja')">➕ Tambah pekerja</button></div>`}`;
+}
+if(typeof window!=="undefined")window.ketukPecahan=(pekerjaId,tanggal,pecahan)=>{
+  const org=pekerjaById(pekerjaId);if(!org)return;
+  let a=absenDi(pekerjaId,tanggal);
+  if(a){a.pecahan=pecahan;if(pecahan>1||pecahan===0)a.lemburJam=0;
+    if(a.upahSnapshot==null)a.upahSnapshot=org.upah;}
+  else{a={id:uid(),pekerjaId,tanggal,pecahan,lemburJam:0,upahSnapshot:org.upah,catatan:""};
+    S.absen.push(a);}
+  simpan();render();
+  toast(`${org.nama}: ${pecahan===0?"tidak masuk":fmtHari(pecahan)+" hari"} — ${rp(upahAbsen(a).total)}`);
+};
+if(typeof window!=="undefined")window.ubahLembur=(id,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
+  a.lemburJam=Math.max(0,+nilai||0);simpan();render()};
+if(typeof window!=="undefined")window.ubahCatatanAbsen=(id,nilai)=>{const a=S.absen.find(x=>x.id===id);if(!a)return;
+  a.catatan=nilai;simpan();toast("Catatan tersimpan")};
+if(typeof window!=="undefined")window.absenSemuaSatuHari=()=>{
+  for(const org of S.pekerja.filter(p=>p.aktif)){
+    let a=absenDi(org.id,tanggalAbsen);
+    if(a){a.pecahan=1}else S.absen.push({id:uid(),pekerjaId:org.id,tanggal:tanggalAbsen,
+      pecahan:1,lemburJam:0,upahSnapshot:org.upah,catatan:""});
+  }
+  simpan();render();toast("Semua pekerja aktif diabsen 1 hari")};
+
+function tabelRekapHtml(r){
+  if(!r.baris.length)return`<p class="besar">Belum ada pekerja. Tambah pekerja dulu, rekapnya otomatis terisi.</p>`;
+  const kepala=KOLOM_REKAP.map(h=>`<th>${esc(h)}</th>`).join("");
+  const isi=r.baris.map((b,i)=>`<tr><td>${i+1}</td><td class="nama">${esc(b.pekerja.nama)}</td>
+    <td>${esc(b.pekerja.bidang||"-")}</td>
+    ${b.perHari.map(h=>`<td>${h.pecahan?fmtHari(h.pecahan):"0"}</td>`).join("")}
+    <td><strong>${fmtHari(b.totalHari)}</strong></td>
+    <td class="kanan">${rp(b.pekerja.upah)}</td><td class="kanan">${rp(b.kotor)}</td>
+    <td class="kanan">${rp(b.lemburRp)}</td><td class="kanan">${rp(b.potongKasbon)}</td>
+    <td class="kanan"><strong>${rp(b.bersih)}</strong></td></tr>`).join("");
+  return`<div class="tabel-geser"><table class="tabel-rekap">
+    <thead><tr>${kepala}</tr></thead><tbody>${isi}
+    <tr class="total"><td></td><td class="nama">TOTAL</td><td></td>
+    ${[0,1,2,3,4,5,6].map(i=>`<td>${fmtHari(r.baris.reduce((t,b)=>t+b.perHari[i].pecahan,0))}</td>`).join("")}
+    <td>${fmtHari(r.total.totalHari)}</td><td></td>
+    <td class="kanan">${rp(r.total.kotor)}</td><td class="kanan">${rp(r.total.lemburRp)}</td>
+    <td class="kanan">${rp(r.total.potongKasbon)}</td><td class="kanan">${rp(r.total.bersih)}</td></tr>
+    </tbody></table></div>`;
+}
+function vRekap(){
+  const r=rekapMinggu(seninRekap);
+  return`<h1>Rekap Mingguan</h1>
+  <div class="kartu">
+    <p class="besar"><strong>${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)}</strong>
+      · gajian hari ${HARI[S.set.hariGajian]}
+      ${r.sudahBayar?`<span class="badge">✅ Sudah dibayar ${tglSingkat(r.sudahBayar.tanggalBayar)}</span>`:""}</p>
+    <div class="nav-minggu">
+      <button class="sekunder" onclick="seninRekap=tambahHari(seninRekap,-7);render()">◀ Minggu lalu</button>
+      <button class="sekunder" onclick="seninRekap=seninDari(hariIni());render()">Minggu ini</button>
+      <button class="sekunder" onclick="seninRekap=tambahHari(seninRekap,7);render()">Minggu depan ▶</button>
+    </div>
+    <label>Atau pilih tanggal apa pun di minggu yang dicari
+      <input type="date" value="${seninRekap}" onchange="seninRekap=seninDari(this.value);render()"></label>
+    <div class="total-gajian"><span class="label-total">Total diterima semua pekerja</span>${rp(r.total.bersih)}</div>
+    ${tabelRekapHtml(r)}
+    <p class="label">Kasbon dipotong otomatis dari yang paling lama, tidak melebihi upah minggu itu.
+      Sisa kasbon lanjut ke minggu berikutnya.</p>
+    <div class="ekspor-baris">
+      <button onclick="eksporExcel('${r.senin}')">📗 Ekspor Excel (.xlsx)</button>
+      <button onclick="eksporPdf('${r.senin}')">📕 Ekspor PDF (template Excel)</button>
+    </div>
+    ${r.sudahBayar
+      ?`<button class="sekunder tombol-besar" onclick="if(confirm('Batalkan tanda sudah dibayar minggu ini? Potongan kasbon dikembalikan.')){batalkanBayar('${r.senin}');render();toast('Tanda dibayar dibatalkan')}">↩️ Batalkan tanda sudah dibayar</button>`
+      :`<button class="tombol-besar" onclick="if(confirm('Tandai gajian minggu ini SUDAH DIBAYAR sebesar ${rp(r.total.bersih)}? Kasbon yang terpotong akan berkurang permanen.')){tandaiDibayar('${r.senin}');render();toast('Gajian minggu ini ditandai sudah dibayar')}">💵 Tandai sudah dibayar</button>`}
+  </div>
+  ${vKasbon()}`;
+}
+function vKasbon(){
+  const daftar=[...S.kasbon].sort((a,b)=>a.tanggal<b.tanggal?1:-1);
+  const aktif=S.pekerja;
+  return`<div class="kartu"><h2>Kasbon</h2>
+  ${aktif.length?`<label>Pekerja
+    <select id="kbPekerja">${aktif.map(p=>`<option value="${p.id}">${esc(p.nama)}${p.bidang?" — "+esc(p.bidang):""}</option>`).join("")}</select></label>
+  <label>Jumlah kasbon (Rp)<input id="kbJumlah" type="number" inputmode="numeric" min="0" placeholder="mis. 200000"></label>
+  <label>Tanggal<input id="kbTanggal" type="date" value="${hariIni()}"></label>
+  <label>Catatan (boleh kosong)<input id="kbCatatan" placeholder="mis. buat berobat"></label>
+  <button class="tombol-besar" onclick="tambahKasbon()">➕ Catat kasbon</button>`
+  :`<p class="besar">Tambah pekerja dulu sebelum mencatat kasbon.</p>`}
+  ${daftar.length?daftar.map(k=>{const org=pekerjaById(k.pekerjaId);
+    return`<div class="riwayat-kartu"><div><strong>${esc(org?org.nama:"(pekerja dihapus)")}</strong>
+      <div class="label">${tglSingkat(k.tanggal)}${k.catatan?" · "+esc(k.catatan):""}</div></div>
+      <div class="riwayat-angka">${rp(k.jumlah)}<div class="label">sisa ${rp(k.sisa)}</div></div>
+      <button class="sekunder kecil" onclick="if(confirm('Hapus kasbon ini?')){S.kasbon=S.kasbon.filter(x=>x.id!=='${k.id}');simpan();render()}">Hapus</button></div>`}).join("")
+  :`<p class="label">Belum ada kasbon tercatat.</p>`}
+  </div>`;
+}
+if(typeof window!=="undefined")window.tambahKasbon=()=>{
+  const pekerjaId=$("#kbPekerja").value,jumlah=+$("#kbJumlah").value||0;
+  if(!pekerjaId||jumlah<=0){toast("Isi pekerja dan jumlah kasbon dulu");return}
+  S.kasbon.push({id:uid(),pekerjaId,tanggal:$("#kbTanggal").value||hariIni(),
+    jumlah,sisa:jumlah,catatan:$("#kbCatatan").value.trim()});
+  simpan();render();toast("Kasbon tercatat, dipotong otomatis di rekap mingguan");
+};
+
+function formPekerja(org){
+  const edit=!!org;
+  return`<div class="kartu"><h2>${edit?"Ubah pekerja":"Tambah pekerja"}</h2>
+  <label>Nama pekerja<input id="pkNama" value="${esc(org?org.nama:"")}" placeholder="Ketik nama orangnya"></label>
+  <label>Bidang / jabatan (ketik sendiri, boleh kosong)
+    <input id="pkBidang" value="${esc(org?org.bidang:"")}" placeholder="Ketik bidang/jabatannya sendiri"></label>
+  <label>Upah per hari (Rp)<input id="pkUpah" type="number" inputmode="numeric" min="0"
+    value="${org?org.upah:""}" placeholder="mis. 200000"></label>
+  <button class="tombol-besar" onclick="simpanPekerja(${edit?`'${org.id}'`:"null"})">
+    ${edit?"💾 Simpan perubahan":"➕ Tambah pekerja"}</button>
+  ${edit?`<button class="sekunder tombol-besar" onclick="editPekerjaId=null;render()">Batal ubah</button>`:""}
+  </div>`;
+}
+if(typeof window!=="undefined")window.simpanPekerja=id=>{
+  const nama=$("#pkNama").value.trim(),bidang=$("#pkBidang").value.trim(),
+    upah=+$("#pkUpah").value||0;
+  if(!nama){toast("Nama pekerja wajib diisi");return}
+  if(upah<=0){toast("Upah per hari wajib diisi");return}
+  if(id){const org=pekerjaById(id);Object.assign(org,{nama,bidang,upah});editPekerjaId=null;
+    toast(`Tersimpan: ${nama}, upah ${rp(upah)}/hari (absen lama tetap pakai upah saat itu)`);}
+  else{S.pekerja.push({id:uid(),nama,bidang,upah,aktif:true});
+    toast(`Tersimpan: ${nama}${bidang?" ("+bidang+")":""}, upah ${rp(upah)}/hari`);}
+  simpan();render();
+};
+function vPekerja(){
+  const sedangEdit=editPekerjaId?pekerjaById(editPekerjaId):null;
+  const senin=seninDari(hariIni()),r=rekapMinggu(senin);
+  return`<h1>Pekerja</h1>
+  ${formPekerja(sedangEdit)}
+  ${S.pekerja.length?S.pekerja.map(org=>{
+    const b=r.baris.find(x=>x.pekerja.id===org.id);
+    const sisa=kasbonSisa(org.id).reduce((t,k)=>t+k.sisa,0);
+    return`<div class="kartu-orang">
+      <div class="nama-orang">${esc(org.nama)} ${org.aktif?"":'<span class="badge">istirahat</span>'}</div>
+      <div class="label">${esc(org.bidang||"—")} · upah <span class="rp">${rp(org.upah)}</span> per hari</div>
+      <div class="label">Minggu ini: ${b?fmtHari(b.totalHari)+" hari · diterima "+rp(b.bersih):"0 hari"}</div>
+      ${sisa?`<div class="label">Sisa kasbon: <span class="rp">${rp(sisa)}</span></div>`:""}
+      <div class="baris-tombol">
+        <button class="sekunder" onclick="editPekerjaId='${org.id}';render();window.scrollTo(0,0)">✏️ Ubah</button>
+        <button class="sekunder" onclick="pekerjaById('${org.id}').aktif=${org.aktif?"false":"true"};simpan();render()">
+          ${org.aktif?"⏸️ Istirahatkan":"▶️ Aktifkan lagi"}</button>
+        <button class="bahaya" onclick="hapusPekerja('${org.id}')">🗑️ Hapus</button>
+      </div></div>`}).join("")
+  :`<div class="kartu"><p class="besar">Belum ada pekerja. Isi form di atas — bidang/jabatan bebas ketik sendiri, tidak ditentukan aplikasi.</p></div>`}`;
+}
+if(typeof window!=="undefined")window.hapusPekerja=id=>{
+  const org=pekerjaById(id);if(!org)return;
+  if(!confirm(`Hapus ${org.nama} permanen? Absen dan kasbonnya ikut terhapus. Kalau cuma berhenti sementara, pakai tombol Istirahatkan.`))return;
+  S.pekerja=S.pekerja.filter(p=>p.id!==id);
+  S.absen=S.absen.filter(a=>a.pekerjaId!==id);
+  S.kasbon=S.kasbon.filter(k=>k.pekerjaId!==id);
+  simpan();render();toast(org.nama+" dihapus");
+};
+
+function vLainnya(){
+  return`<h1>Lainnya</h1>
+  <div class="kartu"><h2>Pengaturan</h2>
+    <label>Nama usaha / proyek (tampil di kop Excel & PDF, boleh kosong)
+      <input id="setUsaha" value="${esc(S.set.namaUsaha)}" placeholder="mis. Proyek Rumah Pak Budi"></label>
+    <label>Hari gajian
+      <select id="setGajian">${HARI.map((h,i)=>`<option value="${i}" ${S.set.hariGajian===i?"selected":""}>${h}</option>`).join("")}</select></label>
+    <label>Tampilan
+      <select id="setTema">
+        <option value="terang" ${S.set.tema==="terang"?"selected":""}>Terang</option>
+        <option value="gelap" ${S.set.tema==="gelap"?"selected":""}>Gelap</option></select></label>
+    <label>Ukuran huruf
+      <select id="setHuruf">
+        <option value="normal" ${S.set.huruf==="normal"?"selected":""}>Normal</option>
+        <option value="besar" ${S.set.huruf==="besar"?"selected":""}>Besar</option>
+        <option value="sangat-besar" ${S.set.huruf==="sangat-besar"?"selected":""}>Sangat besar</option></select></label>
+    <button class="tombol-besar" onclick="simpanPengaturan()">💾 Simpan pengaturan</button>
+  </div>
+  <div class="kartu"><h2>Cadangan data</h2>
+    <p class="besar">Data tersimpan di HP ini saja (offline). Unduh cadangan sebelum ganti HP atau hapus data browser.</p>
+    <div class="baris-tombol">
+      <button class="sekunder" onclick="unduhCadangan()">⬇️ Unduh cadangan</button>
+      <button class="sekunder" onclick="document.getElementById('fileCadangan').click()">⬆️ Pulihkan cadangan</button>
+    </div>
+    <input id="fileCadangan" type="file" accept="application/json" hidden onchange="pulihkanCadangan(this)">
+  </div>
+  <div class="kartu"><h2>Cara pakai</h2>
+    <p class="besar">1. Tambah pekerja di menu Pekerja — bidang/jabatan ketik sendiri.<br>
+    2. Tiap hari ketuk pecahan hari tiap orang di menu Absen (tidak masuk, 0,5, 1, 1,5, atau 2 hari).<br>
+    3. Kasbon dicatat di menu Rekap, dipotong otomatis dari gajian.<br>
+    4. Rekap mingguan terhitung otomatis Senin–Minggu. Ekspor Excel (.xlsx, ada rincian harian)
+       atau PDF dengan template tabel Excel yang sama persis.<br>
+    5. Sesudah gajian dibayar, ketuk "Tandai sudah dibayar" supaya potongan kasbon permanen.</p>
+  </div>`;
+}
+if(typeof window!=="undefined")window.simpanPengaturan=()=>{
+  S.set.namaUsaha=$("#setUsaha").value.trim();
+  S.set.hariGajian=+$("#setGajian").value;
+  S.set.tema=$("#setTema").value;S.set.huruf=$("#setHuruf").value;
+  simpan();terapkanTema();render();toast("Pengaturan tersimpan");
+};
+if(typeof window!=="undefined")window.unduhCadangan=()=>unduh("cadangan-absenku-"+hariIni()+".json",
+  new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));
+if(typeof window!=="undefined")window.pulihkanCadangan=async input=>{
+  const f=input.files[0];if(!f)return;
+  try{const s=JSON.parse(await f.text());
+    if(!Array.isArray(s.pekerja)||!Array.isArray(s.absen))throw new Error("bentuk salah");
+    if(!confirm("Pulihkan cadangan ini? Data yang sekarang akan diganti."))return;
+    S={pekerja:s.pekerja,absen:s.absen,kasbon:s.kasbon||[],bayar:s.bayar||[],
+      set:{...bawaan().set,...(s.set||{})}};
+    simpan();terapkanTema();render();toast("Cadangan dipulihkan");
+  }catch(e){toast("File cadangan tidak terbaca")}
+};
+
+function render(){
+  terapkanTema();
+  document.querySelectorAll(".tabbar button").forEach(b=>
+    b.classList.toggle("aktif",b.dataset.view===view));
+  $("#app").innerHTML={beranda:vBeranda,absen:vAbsen,rekap:vRekap,
+    pekerja:vPekerja,lainnya:vLainnya}[view]();
+}
+/* fungsi global untuk onclick di HTML */
+if(typeof window!=="undefined"){
+Object.assign(window,{eksporExcel,eksporPdf,tandaiDibayar,batalkanBayar,
+  seninDari,hariIni,tambahHari,pekerjaById,simpan});
+if(typeof window!=="undefined")window.tanggalAbsenSet=v=>{tanggalAbsen=v};
+/* tanggalAbsen & seninRekap dipakai onclick inline sebagai variabel global */
+Object.defineProperty(window,"tanggalAbsen",{get:()=>tanggalAbsen,set:v=>{tanggalAbsen=v}});
+Object.defineProperty(window,"seninRekap",{get:()=>seninRekap,set:v=>{seninRekap=v}});
+Object.defineProperty(window,"editPekerjaId",{get:()=>editPekerjaId,set:v=>{editPekerjaId=v}});
+Object.defineProperty(window,"S",{get:()=>S,set:v=>{S=v}});
+}
+
+if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
+  document.querySelectorAll(".tabbar button").forEach(b=>
+    b.addEventListener("click",()=>keView(b.dataset.view)));
+  render();
+  if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
+    navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+if(typeof module!=="undefined"&&module.exports){
+  module.exports={rekapMinggu,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
+    seninDari,tambahHari,zipStore,crc32,_setS:v=>{S=v},_getS:()=>S};
+}

@@ -1,0 +1,66 @@
+"use strict";
+const assert=require("assert");
+const fs=require("fs");
+const app=require("./app.js");
+
+// Senin dari Minggu 13 Des 2026 = 7 Des 2026
+assert.strictEqual(app.seninDari("2026-12-13"),"2026-12-07");
+assert.strictEqual(app.seninDari("2026-12-07"),"2026-12-07");
+
+app._setS({
+  pekerja:[
+    {id:"a",nama:"Budi",bidang:"Apa saja ketik sendiri",upah:200000,aktif:true},
+    {id:"b",nama:"Sari",bidang:"",upah:150000,aktif:true},
+    {id:"c",nama:"Istirahat",bidang:"x",upah:100000,aktif:false},
+  ],
+  absen:[
+    {id:"1",pekerjaId:"a",tanggal:"2026-12-07",pecahan:1,lemburJam:0,upahSnapshot:200000,catatan:""},
+    {id:"2",pekerjaId:"a",tanggal:"2026-12-08",pecahan:0.5,lemburJam:0,upahSnapshot:200000,catatan:""},
+    {id:"3",pekerjaId:"a",tanggal:"2026-12-09",pecahan:1.5,lemburJam:3,upahSnapshot:200000,catatan:""},
+    {id:"4",pekerjaId:"b",tanggal:"2026-12-07",pecahan:1,lemburJam:7,upahSnapshot:150000,catatan:""},
+    {id:"5",pekerjaId:"b",tanggal:"2026-12-14",pecahan:1,lemburJam:0,upahSnapshot:150000,catatan:""}, // minggu depan
+  ],
+  kasbon:[
+    {id:"k1",pekerjaId:"a",tanggal:"2026-12-01",jumlah:500000,sisa:500000,catatan:""},
+    {id:"k2",pekerjaId:"a",tanggal:"2026-12-08",jumlah:200000,sisa:200000,catatan:""},
+    {id:"k3",pekerjaId:"b",tanggal:"2026-12-20",jumlah:999999,sisa:999999,catatan:""}, // sesudah minggu ini
+  ],
+  bayar:[],
+  set:{namaUsaha:"Proyek Tes",hariGajian:6,tema:"terang",huruf:"normal"},
+});
+
+const r=app.rekapMinggu("2026-12-07");
+assert.strictEqual(r.baris.length,2,"pekerja istirahat tanpa absen tidak tampil");
+const budi=r.baris[0],sari=r.baris[1];
+assert.strictEqual(budi.totalHari,3);
+assert.strictEqual(budi.kotor,600000); // 1 + 0,5 + 1,5 hari x 200rb
+assert.strictEqual(budi.lemburRp,0,"pecahan 1,5 tidak dobel lembur jam");
+assert.strictEqual(budi.potongKasbon,600000,"kasbon dipotong maks sebesar hak");
+assert.strictEqual(budi.bersih,0);
+assert.strictEqual(sari.kotor,150000);
+assert.strictEqual(sari.lemburRp,150000,"7 jam lembur x upah/7");
+assert.strictEqual(sari.potongKasbon,0,"kasbon sesudah akhir minggu tidak dipotong");
+assert.strictEqual(sari.bersih,300000);
+assert.strictEqual(r.total.bersih,300000);
+
+// tandai dibayar: kasbon berkurang permanen, rekap tetap sama
+const catatan=app.tandaiDibayar("2026-12-07");
+assert.strictEqual(catatan.total,300000);
+let S=app._getS();
+assert.strictEqual(S.kasbon.find(k=>k.id==="k1").sisa,0);
+assert.strictEqual(S.kasbon.find(k=>k.id==="k2").sisa,100000);
+const r2=app.rekapMinggu("2026-12-07");
+assert.strictEqual(r2.total.bersih,300000);
+assert.strictEqual(r2.baris[0].potongKasbon,600000);
+assert.strictEqual(app.tandaiDibayar("2026-12-07"),null,"tidak dobel bayar");
+// batalkan: kasbon kembali
+assert.strictEqual(app.batalkanBayar("2026-12-07"),true);
+S=app._getS();
+assert.strictEqual(S.kasbon.find(k=>k.id==="k1").sisa,500000);
+assert.strictEqual(S.kasbon.find(k=>k.id==="k2").sisa,200000);
+
+// xlsx: zip valid, berisi 2 sheet
+const xlsx=app.buatXlsx("2026-12-07");
+assert.strictEqual(xlsx[0],0x50);assert.strictEqual(xlsx[1],0x4B);
+fs.writeFileSync("/tmp/rekap-tes.xlsx",xlsx);
+console.log("SEMUA TES LULUS");

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f2a43">
+<title>AbsenKu — Rekap Absen & Gajian Mingguan</title>
+<meta name="description" content="Absen tukang/pekerja, rekap mingguan otomatis, ekspor Excel & PDF template Excel — jalan offline, data di HP sendiri.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">🗓️</span><div><strong>AbsenKu</strong><small>rekap absen otomatis · data lokal di HP ini</small></div></div>
+</header>
+<main id="app" tabindex="-1"></main>
+<nav class="tabbar" aria-label="Navigasi utama">
+  <button data-view="beranda" class="aktif">🏠<span>Beranda</span></button>
+  <button data-view="absen">🗓️<span>Absen</span></button>
+  <button data-view="rekap">🧾<span>Rekap</span></button>
+  <button data-view="pekerja">👷<span>Pekerja</span></button>
+  <button data-view="lainnya">☰<span>Lainnya</span></button>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="areaCetak"></div>
+<script src="app.js"></script>
+</body>
+</html>
