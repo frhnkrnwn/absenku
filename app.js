@@ -202,7 +202,9 @@ function rekapDari(tanggal,sudahBayar){
       let sisaHak=hak;
       for(const k of kasbonSisa(org.id,akhir)){
         if(sisaHak<=0)break;
-        const ambil=Math.min(k.sisa,sisaHak);
+        if(k.mulaiPotong&&akhir<k.mulaiPotong)continue; // ditunda, belum waktunya dipotong
+        const batasCicilan=k.cicilan>0?k.cicilan:Infinity;
+        const ambil=Math.min(k.sisa,sisaHak,batasCicilan);
         alokasi.push({kasbonId:k.id,jumlah:ambil});potongKasbon+=ambil;sisaHak-=ambil;
       }
     }
@@ -1182,12 +1184,24 @@ function vKasbon(){
     <select id="kbPekerja">${aktif.map(p=>`<option value="${p.id}">${esc(p.nama)}${p.bidang?" — "+esc(p.bidang):""}</option>`).join("")}</select></label>
   <label>Jumlah kasbon (Rp)<input id="kbJumlah" type="text" inputmode="numeric" placeholder="mis. 200.000" oninput="formatNominal(this)"></label>
   <label>Tanggal<input id="kbTanggal" type="date" value="${hariIni()}"></label>
+  <label>Cara potong dari gajian
+    <select id="kbCara" onchange="document.getElementById('kbCicilanWrap').style.display=this.value==='cicil'?'block':'none';document.getElementById('kbMulaiWrap').style.display=this.value==='tunda'?'block':'none'">
+      <option value="penuh">Potong penuh di gajian berikutnya</option>
+      <option value="cicil">Dicicil tiap gajian</option>
+      <option value="tunda">Tunda dulu, mulai potong tanggal tertentu</option>
+    </select></label>
+  <div id="kbCicilanWrap" style="display:none">
+    <label>Dipotong berapa tiap gajian (Rp)<input id="kbCicilan" type="text" inputmode="numeric" placeholder="mis. 200.000" oninput="formatNominal(this)"></label>
+  </div>
+  <div id="kbMulaiWrap" style="display:none">
+    <label>Mulai dipotong tanggal<input id="kbMulai" type="date" value="${tambahHari(hariIni(),7)}"></label>
+  </div>
   <label>Catatan (boleh kosong)<input id="kbCatatan" placeholder="mis. buat berobat"></label>
   <button class="tombol-besar" onclick="tambahKasbon()">➕ Catat kasbon</button></details>`
   :`<p class="besar">Tambah pekerja dulu sebelum mencatat kasbon.</p>`}
   ${daftar.length?daftar.map(k=>{const org=pekerjaById(k.pekerjaId);
     return`<div class="riwayat-kartu"><div><strong>${esc(org?org.nama:"(pekerja dihapus)")}</strong>
-      <div class="label">${tglSingkat(k.tanggal)}${k.catatan?" · "+esc(k.catatan):""}</div></div>
+      <div class="label">${tglSingkat(k.tanggal)}${k.cicilan>0?" · cicilan "+rp(k.cicilan)+"/gajian":""}${k.mulaiPotong?" · mulai potong "+tglSingkat(k.mulaiPotong):""}${k.catatan?" · "+esc(k.catatan):""}</div></div>
       <div class="riwayat-angka">${rp(k.jumlah)}<div class="label">sisa ${rp(k.sisa)}</div></div>
       <button class="sekunder kecil" onclick="if(confirm('Hapus kasbon ini?')){S.kasbon=S.kasbon.filter(x=>x.id!=='${k.id}');simpan();render()}">Hapus</button></div>`}).join("")
   :`<p class="label">Belum ada kasbon tercatat. Kasbon dipotong otomatis dari gajian orang itu.</p>`}
@@ -1196,9 +1210,16 @@ function vKasbon(){
 if(typeof window!=="undefined")window.tambahKasbon=()=>{
   const pekerjaId=$("#kbPekerja").value,jumlah=angkaDariNominal($("#kbJumlah").value);
   if(!pekerjaId||jumlah<=0){toast("Isi pekerja dan jumlah kasbon dulu");return}
+  const cara=$("#kbCara").value;
+  const cicilan=cara==="cicil"?angkaDariNominal($("#kbCicilan").value):0;
+  if(cara==="cicil"&&cicilan<=0){toast("Isi jumlah cicilan tiap gajian dulu");return}
+  const mulaiPotong=cara==="tunda"?($("#kbMulai").value||tambahHari(hariIni(),7)):"";
   S.kasbon.push({id:uid(),pekerjaId,tanggal:$("#kbTanggal").value||hariIni(),
-    jumlah,sisa:jumlah,catatan:$("#kbCatatan").value.trim()});
-  simpan();render();toast("Kasbon tercatat, dipotong otomatis di rekap mingguan");
+    jumlah,sisa:jumlah,catatan:$("#kbCatatan").value.trim(),cicilan,mulaiPotong});
+  simpan();render();
+  toast(cara==="cicil"?`Kasbon tercatat, dicicil ${rp(cicilan)} tiap gajian`
+    :cara==="tunda"?`Kasbon tercatat, mulai dipotong ${tglSingkat(mulaiPotong)}`
+    :"Kasbon tercatat, dipotong penuh di gajian berikutnya");
 };
 
 function formPekerja(org){
