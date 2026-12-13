@@ -13,6 +13,13 @@ let S=muat();
 let view="beranda";
 let tanggalAbsen=hariIni();
 let seninRekap=seninDari(hariIni());
+let jenisPeriode="minggu"; // minggu | bebas
+let periodeDari=hariIni(),periodeSampai=hariIni();
+function sabtuBerikutnya(dari){
+  const d=new Date(dari+"T00:00:00");let tambah=(6-d.getDay()+7)%7;
+  if(tambah===0)tambah=7; // hari ini Sabtu -> Sabtu depan
+  return tambahHari(dari,tambah);
+}
 let editPekerjaId=null;
 let modeLaporan="ringkas"; // lengkap | ringkas | kelompok
 let filterAbsen="semua"; // semua | tukang | kenek | tidak-masuk | belum
@@ -1101,10 +1108,26 @@ function daftarRekapHtml(r){
 }
 
 function vRekap(){
-  const r=rekapMinggu(seninRekap);
-  return`<h1>Rekap Mingguan</h1>
+  const bebas=jenisPeriode==="bebas";
+  const r=bebas?rekapRentang(periodeDari,periodeSampai):rekapMinggu(seninRekap);
+  return`<h1>Rekap Gajian</h1>
   <div class="kartu">
-    <p class="besar"><strong>${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)}</strong>
+    <div class="chip-baris" role="group" aria-label="Pilih periode">
+      <button class="chip ${!bebas?"aktif":""}" aria-pressed="${!bebas}"
+        onclick="jenisPeriode='minggu';render()">${!bebas?"✓ ":""}Mingguan (Senin–Minggu)</button>
+      <button class="chip ${bebas?"aktif":""}" aria-pressed="${bebas}"
+        onclick="jenisPeriode='bebas';periodeDari=hariIni();periodeSampai=sabtuBerikutnya(hariIni());render()">${bebas?"✓ ":""}Periode bebas</button>
+    </div>
+    ${bebas?`<p class="besar"><strong>${tglSingkat(periodeDari)} s/d ${tglSingkat(periodeSampai)}</strong>
+      · gajian hari ${HARI[S.set.hariGajian]}</p>
+    <div class="grid">
+      <label>Dari tanggal<input id="rentangDari" type="date" value="${periodeDari}"
+        onchange="periodeDari=this.value;if(periodeSampai<periodeDari)periodeSampai=periodeDari;render()"></label>
+      <label>Sampai tanggal<input id="rentangSampai" type="date" value="${periodeSampai}"
+        onchange="periodeSampai=this.value;if(periodeSampai<periodeDari)periodeDari=periodeSampai;render()"></label>
+    </div>
+    <button class="sekunder tombol-besar" onclick="periodeDari=hariIni();periodeSampai=sabtuBerikutnya(hariIni());render()">📅 Hitung mulai hari ini s/d Sabtu</button>`
+    :`<p class="besar"><strong>${tglSingkat(r.senin)} s/d ${tglSingkat(r.akhir)}</strong>
       · gajian hari ${HARI[S.set.hariGajian]}
       ${r.sudahBayar?`<span class="badge">✅ Sudah dibayar ${tglSingkat(r.sudahBayar.tanggalBayar)}</span>`:""}</p>
     <div class="nav-tiga">
@@ -1113,7 +1136,7 @@ function vRekap(){
       <button class="sekunder" onclick="seninRekap=tambahHari(seninRekap,7);render()">Depan ▶</button>
     </div>
     <details class="lipat"><summary>Pilih minggu lain</summary>
-      <input type="date" value="${seninRekap}" onchange="seninRekap=seninDari(this.value);render()"></details>
+      <input type="date" value="${seninRekap}" onchange="seninRekap=seninDari(this.value);render()"></details>`}
     <div class="total-gajian"><span class="label-total">Total diterima semua pekerja</span>${rp(r.total.bersih)}</div>
     <details class="lipat"><summary>Mode laporan: ${{ringkas:"Ringkas",kelompok:"Per bidang",kategori:"Per pemborong",peran:"Per peran",lengkap:"Lengkap per hari"}[modeLaporan]}</summary>
     <div class="chip-baris">
@@ -1129,10 +1152,11 @@ function vRekap(){
     </details>
     ${daftarRekapHtml(r)}
     <div class="ekspor-baris">
-      <button onclick="eksporExcel('${r.senin}')">📗 Ekspor Excel (.xlsx)</button>
-      <button class="sekunder" onclick="eksporPdf('${r.senin}')">📕 Ekspor PDF (siap cetak/kirim)</button>
+      <button onclick="${bebas?"eksporExcelRentang()":`eksporExcel('${r.senin}')`}">📗 Ekspor Excel (.xlsx)</button>
+      <button class="sekunder" onclick="${bebas?"eksporPdfRentang()":`eksporPdf('${r.senin}')`}">📕 Ekspor PDF (siap cetak/kirim)</button>
     </div>
-    <details class="lipat"><summary>📅 Ekspor rentang tanggal bebas</summary>
+    ${bebas?`<p class="label">Tandai sudah dibayar hanya untuk periode mingguan. Periode bebas untuk hitung dan ekspor saja.</p>`
+    :`<details class="lipat"><summary>📅 Ekspor rentang tanggal bebas</summary>
       <div class="grid">
         <label>Dari tanggal<input id="rentangDari" type="date" value="${r.senin}"></label>
         <label>Sampai tanggal<input id="rentangSampai" type="date" value="${r.akhir}"></label>
@@ -1141,10 +1165,10 @@ function vRekap(){
         <button onclick="eksporExcelRentang()">📗 Excel rentang ini</button>
         <button class="sekunder" onclick="eksporPdfRentang()">📕 PDF rentang ini</button>
       </div>
-    </details>
-    ${r.sudahBayar
+    </details>`}
+    ${bebas?"":(r.sudahBayar
       ?`<button class="sekunder tombol-besar" onclick="if(confirm('Batalkan tanda sudah dibayar minggu ini? Potongan kasbon dikembalikan.')){batalkanBayar('${r.senin}');render();toast('Tanda dibayar dibatalkan')}">↩️ Batalkan tanda sudah dibayar</button>`
-      :`<button class="tombol-besar" onclick="if(confirm('Tandai gajian minggu ini SUDAH DIBAYAR sebesar ${rp(r.total.bersih)}? Kasbon yang terpotong akan berkurang permanen.')){tandaiDibayar('${r.senin}');render();toast('Gajian minggu ini ditandai sudah dibayar')}">💵 Tandai sudah dibayar</button>`}
+      :`<button class="tombol-besar" onclick="if(confirm('Tandai gajian minggu ini SUDAH DIBAYAR sebesar ${rp(r.total.bersih)}? Kasbon yang terpotong akan berkurang permanen.')){tandaiDibayar('${r.senin}');render();toast('Gajian minggu ini ditandai sudah dibayar')}">💵 Tandai sudah dibayar</button>`)}
   </div>
   ${vKasbon()}`;
 }
@@ -1403,6 +1427,10 @@ Object.assign(window,{eksporExcel,eksporPdf,eksporExcelRentang,eksporPdfRentang,
 if(typeof window!=="undefined")window.tanggalAbsenSet=v=>{tanggalAbsen=v};
 /* tanggalAbsen & seninRekap dipakai onclick inline sebagai variabel global */
 Object.defineProperty(window,"tanggalAbsen",{get:()=>tanggalAbsen,set:v=>{tanggalAbsen=v}});
+Object.defineProperty(window,"jenisPeriode",{get:()=>jenisPeriode,set:v=>{jenisPeriode=v}});
+Object.defineProperty(window,"periodeDari",{get:()=>periodeDari,set:v=>{periodeDari=v}});
+Object.defineProperty(window,"periodeSampai",{get:()=>periodeSampai,set:v=>{periodeSampai=v}});
+Object.defineProperty(window,"sabtuBerikutnya",{value:sabtuBerikutnya});
 Object.defineProperty(window,"seninRekap",{get:()=>seninRekap,set:v=>{seninRekap=v}});
 Object.defineProperty(window,"editPekerjaId",{get:()=>editPekerjaId,set:v=>{editPekerjaId=v}});
 Object.defineProperty(window,"modeLaporan",{get:()=>modeLaporan,set:v=>{modeLaporan=v}});
