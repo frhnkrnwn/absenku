@@ -72,3 +72,15 @@ assert.strictEqual(app.pecahanDariJam("08:00","20:00",1,7).pecahan,1.5); // 11 j
 assert.strictEqual(app.pecahanDariJam("22:00","06:00",1,7).pecahan,1);   // lewat tengah malam
 assert.strictEqual(app.pecahanDariJam("08:00","",0,7),null);
 console.log("TES JAM MASUK-KELUAR LULUS");
+
+// demo 17 orang + kelompok
+app._setS(app.dataDemo());
+const rd=app.rekapRentang("2026-12-06","2026-12-11");
+assert.strictEqual(rd.baris.length,17);
+const grup=app.kelompokDari(rd);
+assert.deepStrictEqual(grup.map(g=>g.nama+"="+g.baris.length),
+  ["Sipil=6","Kenek Sipil=2","Listrik=2","Kenek Listrik=1","Plafon=5","Kenek Plafon=1"]);
+console.log("demo total hari",rd.total.totalHari,"lembur sore",
+  rd.baris.reduce((t,b)=>t+b.lemburSore,0),"pagi",rd.baris.reduce((t,b)=>t+b.lemburPagi,0),
+  "total upah",rd.total.bersih);
+console.log("TES DEMO+KELOMPOK LULUS");
