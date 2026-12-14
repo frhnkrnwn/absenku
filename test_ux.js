@@ -83,7 +83,7 @@ assert.ok(!h.kosong.beranda.includes("Rp0")&&!h.kosong.beranda.includes("0 orang
   "Beranda kosong tidak boleh angka Rp0/0 orang");
 assert.ok(h.kosong.beranda.includes("Tambah pekerja"),"Beranda kosong satu tombol utama");
 assert.ok(!h.absen.includes("avatar"),"kartu absen masih ada avatar");
-assert.ok(h.absen.includes("Jam & lembur"),"jam/lembur harus dilipat, bukan hilang");
+assert.ok(h.absen.includes("Jam masuk–keluar"),"jam/lembur harus dilipat, bukan hilang");
 assert.ok(h.absen.includes("Pilih tanggal lain"),"pemilih tanggal absen harus dilipat");
 assert.ok(h.mode.ringkas.indexOf("daftar-rekap")>h.mode.ringkas.indexOf("</details>"),
   "daftar Rekap tidak boleh tersembunyi di lipatan mode");
