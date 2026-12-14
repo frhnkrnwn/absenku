@@ -853,7 +853,15 @@ function eksporPdfDari(r){
     <div class="ttd"><div>Mengetahui / Mandor,<div class="garis">( ............................ )</div></div>
     <div>Penerima,<div class="garis">( ............................ )</div></div></div>`;
   if(window.AndroidBridge&&window.AndroidBridge.cetakPdfData){
-    const data={judul:kop.judul,sub:kop.sub,orang:r.baris.map(b=>({
+    const wadah=document.createElement("div");wadah.innerHTML=tabelMode;
+    const tabel=[...wadah.querySelectorAll("table")].map(t=>
+      [...t.querySelectorAll("tr")].map(tr=>({
+        total:tr.classList.contains("total"),
+        sel:[...tr.children].map(td=>({t:td.textContent.trim(),
+          cs:td.colSpan||1,rs:td.rowSpan||1,
+          th:td.tagName==="TH",kanan:td.classList.contains("kanan"),
+          nama:td.classList.contains("nama")}))})));
+    const data={judul:kop.judul,sub:kop.sub,tabel,orang:r.baris.map(b=>({
       nama:b.pekerja.nama+(labelBidang(b.pekerja)?" ("+labelBidang(b.pekerja)+")":""),
       upah:b.pekerja.upah,hak:b.hak,potong:b.potongKasbon,bersih:b.bersih,
       totalHari:b.totalHari,lemburSore:b.lemburSore,lemburPagi:b.lemburPagi,
@@ -1469,7 +1477,7 @@ function vLainnya(){
       <button class="sekunder" onclick="unduhTemplate()">📄 Template kosong</button>
       <button class="sekunder" onclick="document.getElementById('fileImpor').click()">📥 Import Excel / CSV</button>
     </div>
-    <input id="fileImpor" type="file" accept=".xlsx,.csv,text/csv" hidden onchange="imporFile(this)">
+    <input id="fileImpor" type="file" accept=".xlsx,.xls,.csv,text/csv" hidden onchange="imporFile(this)">
     <div id="pratinjauImpor"></div>
   </div>
   <div class="kartu"><h2>Proyek baru</h2>
@@ -1643,6 +1651,147 @@ function parseCsv(teks){
       else if(c===pemisah&&!dalamKutip){sel.push(cur.trim());cur=""}
       else cur+=c;}
     sel.push(cur.trim());return sel;});}
+/* Import .xls lama (Excel 97-2003, BIFF8 di dalam OLE2):
+   baca stream Workbook, tabel string bersama (SST), sel teks/angka. */
+function parseXls(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);
+  if(u8[0]!==0xD0||u8[1]!==0xCF)throw new Error("bukan file .xls lama");
+  const ukuranSektor=1<<dv.getUint16(30,true);
+  const ukuranMini=1<<dv.getUint16(32,true);
+  const sektorDir=dv.getInt32(48,true);
+  const batasMini=dv.getUint32(56,true);
+  const sektorMiniFat=dv.getInt32(60,true),jmlMiniFat=dv.getUint32(64,true);
+  const sektorFatAwal=dv.getInt32(68,true),jmlFat=dv.getUint32(72,true);
+  const difat=[];
+  for(let i=0;i<109;i++){const v=dv.getInt32(76+i*4,true);if(v>=0)difat.push(v);}
+  let sektorDifat=dv.getInt32(68-4,true); // tidak dipakai; DIFAT lanjutan diabaikan
+  const fat=[];
+  for(const fs of difat.slice(0,jmlFat||difat.length)){
+    const off=(fs+1)*ukuranSektor;
+    for(let i=0;i<ukuranSektor/4;i++)fat.push(dv.getInt32(off+i*4,true));}
+  const rantai=(awal,tabel)=>{const hasil=[];let s=awal;
+    while(s>=0&&s<tabel.length&&hasil.length<100000){hasil.push(s);s=tabel[s];}
+    return hasil;};
+  const bacaSektor=s=>u8.subarray((s+1)*ukuranSektor,(s+2)*ukuranSektor);
+  const gabung=(sektor,ukuran)=>{const out=new Uint8Array(sektor.length*ukuran);
+    sektor.forEach((s,i)=>out.set(bacaSektor(s).subarray(0,ukuran),i*ukuran));return out;};
+  // direktori
+  const dirBytes=gabung(rantai(sektorDir,fat),ukuranSektor);
+  const ddv=new DataView(dirBytes.buffer,dirBytes.byteOffset,dirBytes.byteLength);
+  let workbook=null,miniStream=null;
+  for(let off=0;off+128<=dirBytes.length;off+=128){
+    const pjNama=ddv.getUint16(off+64,true);
+    if(pjNama<2)continue;
+    let nama="";
+    for(let i=0;i<pjNama-2;i+=2)nama+=String.fromCharCode(ddv.getUint16(off+i,true));
+    const tipe=dirBytes[off+66];
+    const awal=ddv.getInt32(off+116,true);
+    const ukuran=Number(ddv.getBigUint64(off+120,true));
+    if(tipe===5)miniStream={awal,ukuran};
+    if(/^(workbook|book)$/i.test(nama))workbook={awal,ukuran};}
+  if(!workbook)throw new Error("stream Workbook tidak ketemu di .xls");
+  let wb;
+  if(workbook.ukuran<batasMini&&miniStream){
+    const miniFat=[];
+    let s=sektorMiniFat;
+    for(let k=0;k<jmlMiniFat&&s>=0;k++){
+      const off=(s+1)*ukuranSektor;
+      for(let i=0;i<ukuranSektor/4;i++)miniFat.push(dv.getInt32(off+i*4,true));
+      s=fat[s];}
+    const miniBytes=gabung(rantai(miniStream.awal,fat),ukuranSektor)
+      .subarray(0,miniStream.ukuran);
+    const potong=rantai(workbook.awal,miniFat);
+    wb=new Uint8Array(potong.length*ukuranMini);
+    potong.forEach((ms,i)=>wb.set(
+      miniBytes.subarray(ms*ukuranMini,(ms+1)*ukuranMini),i*ukuranMini));
+    wb=wb.subarray(0,workbook.ukuran);
+  }else{
+    wb=gabung(rantai(workbook.awal,fat),ukuranSektor).subarray(0,workbook.ukuran);
+  }
+  const wdv=new DataView(wb.buffer,wb.byteOffset,wb.byteLength);
+  // kumpulkan record; CONTINUE (0x003C) ditempel ke record sebelumnya
+  const record=[];let pos=0;
+  while(pos+4<=wb.length){
+    const tipe=wdv.getUint16(pos,true),pj=wdv.getUint16(pos+2,true);
+    const isi=wb.subarray(pos+4,pos+4+pj);pos+=4+pj;
+    if(tipe===0x003C&&record.length){
+      const lama=record[record.length-1];
+      const baru=new Uint8Array(lama.isi.length+isi.length);
+      baru.set(lama.isi);baru.set(isi,lama.isi.length);lama.isi=baru;
+    }else record.push({tipe,isi});}
+  const bacaTeks=(bytes,off,pj,unicode)=>{
+    let t="";
+    if(unicode){for(let i=0;i<pj;i++)t+=String.fromCharCode(
+      bytes[off+i*2]|(bytes[off+i*2+1]<<8));}
+    else{for(let i=0;i<pj;i++)t+=String.fromCharCode(bytes[off+i]);}
+    return t;};
+  let sst=[];
+  for(const r of record){
+    if(r.tipe!==0x00FC)continue;
+    const b=r.isi,bdv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    const unik=bdv.getUint32(4,true);let o=8;
+    for(let i=0;i<unik&&o<b.length;i++){
+      const pj=bdv.getUint16(o,true);o+=2;
+      const flag=b[o];o+=1;
+      let rich=0,ext=0;
+      if(flag&0x08){rich=bdv.getUint16(o,true);o+=2;}
+      if(flag&0x04){ext=bdv.getUint32(o,true);o+=4;}
+      sst.push(bacaTeks(b,o,pj,flag&0x01));o+=pj*(flag&0x01?2:1);
+      o+=rich*4+ext;}
+  }
+  // hanya sheet pertama: mulai dari offset BOUNDSHEET pertama,
+  // berhenti di EOF sheet itu
+  let mulaiSheet=0;
+  for(const r of record){
+    if(r.tipe===0x0085&&r.isi.length>=4){
+      mulaiSheet=new DataView(r.isi.buffer,r.isi.byteOffset).getUint32(0,true);
+      break;}}
+  const recordSheet=[];
+  {let pos2=mulaiSheet;
+   while(pos2+4<=wb.length){
+     const tipe=wdv.getUint16(pos2,true),pj=wdv.getUint16(pos2+2,true);
+     recordSheet.push({tipe,isi:wb.subarray(pos2+4,pos2+4+pj)});
+     pos2+=4+pj;
+     if(tipe===0x000A)break;}}
+  const baris=[];
+  const taruh=(row,col,nilai)=>{
+    while(baris.length<=row)baris.push([]);
+    baris[row][col]=nilai;};
+  for(const r of recordSheet){
+    const b=r.isi,bdv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    if(r.tipe===0x00FD&&b.length>=10){ // LABELSST
+      taruh(bdv.getUint16(0,true),bdv.getUint16(2,true),
+        sst[bdv.getUint32(6,true)]||"");}
+    else if(r.tipe===0x0203&&b.length>=14){ // NUMBER
+      taruh(bdv.getUint16(0,true),bdv.getUint16(2,true),
+        String(bdv.getFloat64(6,true)));}
+    else if(r.tipe===0x027E&&b.length>=10){ // RK
+      const rk=bdv.getInt32(6,true);
+      let nilai=(rk&2)?rk>>2:(()=>{const tmp=new DataView(new ArrayBuffer(8));
+        tmp.setInt32(4,rk&0xFFFFFFFC,true);return tmp.getFloat64(0,true);})();
+      if(rk&1)nilai/=100;
+      taruh(bdv.getUint16(0,true),bdv.getUint16(2,true),String(nilai));}
+    else if(r.tipe===0x00BD&&b.length>=6){ // MULRK: banyak angka RK sebaris
+      const row=bdv.getUint16(0,true),colAwal=bdv.getUint16(2,true);
+      const colAkhir=bdv.getUint16(b.length-2,true);
+      for(let col=colAwal;col<=colAkhir;col++){
+        const off=4+(col-colAwal)*6;
+        if(off+6>b.length-2)break;
+        const rk=bdv.getInt32(off+2,true);
+        let nilai=(rk&2)?rk>>2:(()=>{const tmp=new DataView(new ArrayBuffer(8));
+          tmp.setInt32(4,rk&0xFFFFFFFC,true);return tmp.getFloat64(0,true);})();
+        if(rk&1)nilai/=100;
+        taruh(row,col,String(nilai));}}
+    else if(r.tipe===0x0204&&b.length>=8){ // LABEL (teks lama)
+      const pj=bdv.getUint16(6,true);
+      taruh(bdv.getUint16(0,true),bdv.getUint16(2,true),
+        bacaTeks(b,8,Math.min(pj,b.length-8),false));}
+    else if(r.tipe===0x0006&&b.length>=14){ // FORMULA angka
+      taruh(bdv.getUint16(0,true),bdv.getUint16(2,true),
+        String(bdv.getFloat64(6,true)));}
+  }
+  return baris.map(r=>Array.from({length:r.length},(_,i)=>r[i]??""));
+}
 function cocokkanKolom(baris){
   const kunci={nama:["nama","pekerja","karyawan","tukang","orang"],
     peran:["peran","jabatan","posisi","level"],
@@ -1676,6 +1825,7 @@ if(typeof window!=="undefined")window.imporFile=async input=>{
   try{
     let baris;
     if(/\.csv$/i.test(f.name))baris=parseCsv(await f.text());
+    else if(/\.xls$/i.test(f.name))baris=parseXls(await f.arrayBuffer());
     else baris=parseXlsx(await bacaZip(await f.arrayBuffer()));
     imporSiap=cocokkanKolom(baris);
     if(!imporSiap.length){toast("Tidak ketemu data pekerja di file itu");return}
@@ -1714,10 +1864,16 @@ if(typeof window!=="undefined")window.masukkanImpor=()=>{
         ?"Kenek "+o.bidang:o.bidang;
       org={id:uid(),nama:o.nama,peran:o.peran||"Tukang",bidang:bidangImpor,
       upah:o.upah||0,aktif:true};S.pekerja.push(org);baru++;}
-    if(o.hari>0&&!absenDi(org.id,hariIni())){
-      S.absen.push({id:uid(),pekerjaId:org.id,tanggal:hariIni(),
+    else{if(o.peran)org.peran=o.peran;
+      if(o.bidang)org.bidang=/^kenek$/i.test(o.peran||peranDari(org))&&!/^kenek\b/i.test(o.bidang)
+        ?"Kenek "+o.bidang:o.bidang;
+      if(o.upah)org.upah=o.upah;}
+    if(o.hari>0){const ada=absenDi(org.id,hariIni());
+      if(ada){ada.pecahan=Math.min(1,o.hari);ada.lemburSore=Math.max(0,o.hari-1);
+        ada.lemburPagi=0;ada.upahSnapshot=org.upah;}
+      else{S.absen.push({id:uid(),pekerjaId:org.id,tanggal:hariIni(),
         pecahan:Math.min(1,o.hari),lemburSore:Math.max(0,o.hari-1),lemburPagi:0,
-        lemburJam:0,upahSnapshot:org.upah,catatan:"import"});absenBaru++;}}
+        lemburJam:0,upahSnapshot:org.upah,catatan:"import"});absenBaru++;}}}
   imporSiap=null;simpan();render();
   toast("Import beres: "+baru+" pekerja baru, "+absenBaru+" absen hari ini");};
 
