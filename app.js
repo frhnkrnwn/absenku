@@ -938,6 +938,8 @@ function kartuAbsenOrang(org,tanggal){
     <span class="status-teks">${status[1]}</span></div>
     <div class="chip-baris">${chips}</div>
     ${a&&pec>0?`<div class="status-teks">${fmtHari(pec)} hari — <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (lembur ${rp(h.lemburRp)})`:""}</div>`:""}
+    ${a?`<p class="label">Salah ketuk? Ketuk chip yang benar, langsung keganti.
+      <button class="sekunder kecil" onclick="hapusAbsenHari('${a.id}')">Hapus catatan hari ini</button></p>`:""}
     <details class="lipat">
     <summary>⏰ Jam masuk–keluar (kalau mau rinci)</summary>
     <div class="baris-tombol">
@@ -1034,6 +1036,8 @@ if(typeof window!=="undefined")window.ketukPecahan=(pekerjaId,tanggal,pecahan)=>
   simpan();render();
   toast(`${org.nama}: ${pecahan===0?"tidak masuk":fmtHari(pecahan)+" hari"} — ${rp(upahAbsen(a).total)}`);
 };
+if(typeof window!=="undefined")window.hapusAbsenHari=id=>{
+  S.absen=S.absen.filter(x=>x.id!==id);simpan();render();toast("Catatan absen hari itu dihapus");};
 if(typeof window!=="undefined")window.ubahJam=(id,field,nilai)=>{
   const a=S.absen.find(x=>x.id===id);if(!a)return;
   a[field]=field==="istirahatJam"?Math.max(0,+nilai||0):nilai;
