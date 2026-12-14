@@ -1610,8 +1610,11 @@ async function cekStatusSimpan(){
 }
 function render(){
   terapkanTema();
-  document.querySelectorAll(".tabbar button").forEach(b=>
-    b.classList.toggle("aktif",b.dataset.view===view));
+  document.querySelectorAll(".tabbar button").forEach(b=>{
+    const aktif=b.dataset.view===view;
+    b.classList.toggle("aktif",aktif);
+    if(aktif)b.setAttribute("aria-current","page");
+    else b.removeAttribute("aria-current");});
   $("#app").innerHTML={beranda:vBeranda,absen:vAbsen,rekap:vRekap,
     pekerja:vPekerja,lainnya:vLainnya}[view]();
   cekStatusSimpan();
