@@ -379,3 +379,17 @@ details.lipat>summary{padding:12px 2px;font-size:17px;font-weight:650;cursor:poi
 .kepala-orang .status-teks{white-space:nowrap;font-size:15px;color:#737373;padding-top:4px}
 details.lipat>summary{cursor:pointer;padding:8px 0}
 body.tema-gelap .kepala-orang .status-teks{color:#a3a3a3}
+
+/* Semua yang bisa diklik harus kelihatan bisa diklik (Farhan 14 Des) */
+details>summary,details.lipat>summary{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:var(--abu,#f2f2f2);border:1.5px solid #111;border-radius:14px;
+  padding:14px 16px;margin:10px 0;font-weight:800;color:#111;cursor:pointer;
+  list-style:none}
+details>summary::-webkit-details-marker{display:none}
+details>summary::after{content:"›";font-size:26px;font-weight:900;line-height:1;
+  transition:transform .15s}
+details[open]>summary::after{transform:rotate(90deg)}
+details>summary:active{background:#111;color:#fff}
+button:not(:disabled){cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
