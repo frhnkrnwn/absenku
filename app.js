@@ -947,8 +947,9 @@ function vBeranda(){
 function kartuAbsenOrang(org,tanggal){
   const a=absenDi(org.id,tanggal);
   const pec=a?+a.pecahan||0:null;
+  const pecTotal=a?Math.round((pec+(+a.lemburSore||0)+(+a.lemburPagi||0))*100)/100:null;
   const h=a?upahAbsen(a):null;
-  const chips=PECAHAN.map(p=>`<button class="chip ${pec===p?"aktif":""}"
+  const chips=PECAHAN.map(p=>`<button class="chip ${pecTotal===p?"aktif":""}"
     onclick="ketukPecahan('${org.id}','${tanggal}',${p})">${p===0?"Tidak masuk":fmtHari(p)+" hari"}</button>`).join("");
   const status=!a?["belum","⚪ Belum diabsen"]:pec===0?["tidak","❌ Tidak masuk"]:["sudah","✅ Sudah diabsen"];
   return`<div class="kartu-orang status-${status[0]}">
@@ -956,7 +957,7 @@ function kartuAbsenOrang(org,tanggal){
     <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""}</div></div>
     <span class="status-teks">${status[1]}</span></div>
     <div class="chip-baris">${chips}</div>
-    ${a&&pec>0?`<div class="status-teks">${fmtHari(pec)} hari — <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (lembur ${rp(h.lemburRp)})`:""}</div>`:""}
+    ${a&&pec>0?`<div class="status-teks">${fmtHari(pecTotal)} hari — <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (lembur ${rp(h.lemburRp)})`:""}</div>`:""}
     ${a?`<p class="label">Salah ketuk? Ketuk chip yang benar, langsung keganti.
       <button class="sekunder kecil" onclick="hapusAbsenHari('${a.id}')">Hapus catatan hari ini</button></p>`:""}
     <details class="lipat">
