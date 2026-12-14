@@ -1623,7 +1623,7 @@ function cocokkanKolom(baris){
     peran:["peran","jabatan","posisi","level"],
     bidang:["bidang","keahlian","kategori","bagian"],
     upah:["upah","gaji","bayaran","tarif","harian"],
-    hari:["hari","masuk","absen","kehadiran","total"]};
+    hari:["hari masuk","jumlah hari","kehadiran","absen","masuk"]};
   let headerIdx=0,best=-1;
   baris.slice(0,10).forEach((r,i)=>{
     const skor=Object.values(kunci).filter(ks=>r.some(c=>
@@ -1634,6 +1634,7 @@ function cocokkanKolom(baris){
   for(const [field,ks] of Object.entries(kunci)){
     peta[field]=header.findIndex(h=>ks.some(k=>h.includes(k)));}
   if(peta.nama<0)peta.nama=0;
+  if(peta.hari===peta.upah)peta.hari=-1;
   const hasil=[];
   for(const r of baris.slice(headerIdx+1)){
     const nama=String(r[peta.nama]||"").trim();
@@ -1642,7 +1643,7 @@ function cocokkanKolom(baris){
       peran:peta.peran>=0?String(r[peta.peran]||"").trim():"",
       bidang:peta.bidang>=0?String(r[peta.bidang]||"").trim():"",
       upah:peta.upah>=0?angkaDariNominal(r[peta.upah]):0,
-      hari:peta.hari>=0?parseFloat(String(r[peta.hari]||"").replace(",","."))||0:0});}
+      hari:peta.hari>=0?Math.min(31,parseFloat(String(r[peta.hari]||"").replace(",","."))||0):0});}
   return hasil;}
 if(typeof window!=="undefined")window.imporFile=async input=>{
   const f=input.files[0];if(!f)return;
