@@ -848,6 +848,8 @@ function eksporPdfDari(r){
     ${tabelMode}${blok}${ringkasan}
     <div class="ttd"><div>Mengetahui / Mandor,<div class="garis">( ............................ )</div></div>
     <div>Penerima,<div class="garis">( ............................ )</div></div></div>`;
+  if(window.AndroidBridge&&window.AndroidBridge.cetakPdf){
+    window.AndroidBridge.cetakPdf($("#areaCetak").innerHTML);return;}
   toast("Pilih 'Simpan sebagai PDF' di layar cetak");
   setTimeout(()=>window.print(),350);
 }
