@@ -386,7 +386,7 @@ function barisExcelRekap(r){
   r.baris.forEach((b,i)=>{
     baris.push([
       {v:i+1,t:"n",s:ST.tengah},{v:b.pekerja.nama,s:ST.nama},
-      {v:b.pekerja.bidang||"-",s:ST.teks},
+      {v:labelBidang(b.pekerja)||"-",s:ST.teks},
       ...b.perHari.map(h=>({v:h.pecahan||0,t:"n",s:ST.tengah})),
       {v:b.totalHari,t:"n",s:ST.tengah},
       {v:b.pekerja.upah,t:"n",s:ST.uang},
@@ -419,7 +419,7 @@ function barisExcelRincian(r){
     const org=pekerjaById(a.pekerjaId);if(!org)continue;
     const h=upahAbsen(a),d=parseIso(a.tanggal);
     baris.push([{v:tglSingkat(a.tanggal),s:ST.teks},{v:HARI[d.getDay()],s:ST.teks},
-      {v:org.nama,s:ST.nama},{v:org.bidang||"-",s:ST.teks},
+      {v:org.nama,s:ST.nama},{v:labelBidang(org)||"-",s:ST.teks},
       {v:a.jamMasuk||"",s:ST.tengah},{v:a.jamKeluar||"",s:ST.tengah},
       {v:a.istirahatJam??"",t:a.istirahatJam==null?"s":"n",s:ST.tengah},
       {v:h.pecahan,t:"n",s:ST.tengah},{v:a.upahSnapshot,t:"n",s:ST.uang},
@@ -452,7 +452,7 @@ function barisExcelTemplate(r){
     b.perHari.forEach((h,i)=>{
       const a=absenDi(b.pekerja.id,h.tanggal),d=parseIso(h.tanggal);
       baris.push([
-        i===0?{v:b.pekerja.nama+(b.pekerja.bidang?" ("+b.pekerja.bidang+")":""),s:ST.tengahTebal}:null,
+        i===0?{v:b.pekerja.nama+(labelBidang(b.pekerja)?" ("+labelBidang(b.pekerja)+")":""),s:ST.tengahTebal}:null,
         T(HARI[d.getDay()]),T(tglSlash(h.tanggal)),
         T(a&&a.jamMasuk?a.jamMasuk:"-"),T(a&&a.jamKeluar?a.jamKeluar:"-"),
         N(h.pecahan||0,"n"),
@@ -507,7 +507,7 @@ function barisExcelTemplate(r){
 function kelompokDari(r){
   const grup=[];
   for(const b of r.baris){
-    const nama=(b.pekerja.bidang||"Lainnya").trim()||"Lainnya";
+    const nama=labelBidang(b.pekerja)||"Lainnya";
     let g=grup.find(x=>x.nama===nama);
     if(!g){g={nama,baris:[]};grup.push(g)}
     g.baris.push(b);
@@ -559,7 +559,7 @@ function barisExcelKelompok(r){
 function kategoriDari(r){
   const grup=[];
   for(const b of r.baris){
-    const bidang=(b.pekerja.bidang||"Lainnya").trim()||"Lainnya";
+    const bidang=labelBidang(b.pekerja)||"Lainnya";
     const kenek=/^kenek\s+/i.test(bidang);
     const nama=kenek?bidang.replace(/^kenek\s+/i,""):bidang;
     let g=grup.find(x=>x.nama.toLowerCase()===nama.toLowerCase());
@@ -593,8 +593,8 @@ function barisExcelKategori(r){
     {v:g.hak,t:"n",s:ST.uang},{v:g.potongKasbon,t:"n",s:ST.uang},
     {v:g.bersih,t:"n",s:ST.uangTebal}]);
   baris.push([{v:"TOTAL SEMUA KATEGORI",s:ST.totalTeks},
-    {v:r.baris.filter(b=>!/^kenek\s+/i.test(b.pekerja.bidang||"")).length,t:"n",s:ST.totalTengah},
-    {v:r.baris.filter(b=>/^kenek\s+/i.test(b.pekerja.bidang||"")).length,t:"n",s:ST.totalTengah},
+    {v:r.baris.filter(b=>!/^kenek\s+/i.test(labelBidang(b.pekerja))).length,t:"n",s:ST.totalTengah},
+    {v:r.baris.filter(b=>/^kenek\s+/i.test(labelBidang(b.pekerja))).length,t:"n",s:ST.totalTengah},
     {v:r.baris.length,t:"n",s:ST.totalTengah},
     {v:r.total.totalHari,t:"n",s:ST.totalTengah},
     {v:Math.round(r.baris.reduce((t,b)=>t+b.lemburSore,0)*100)/100,t:"n",s:ST.totalTengah},
@@ -619,8 +619,8 @@ function tabelKategoriHtml(r){
     <th>Total Upah</th><th>Potong Kasbon</th><th>Yang Harus Dibayar</th>
     </tr></thead><tbody>${isi}
     <tr class="total"><td class="nama">TOTAL SEMUA KATEGORI</td>
-    <td>${r.baris.filter(b=>!/^kenek\s+/i.test(b.pekerja.bidang||"")).length}</td>
-    <td>${r.baris.filter(b=>/^kenek\s+/i.test(b.pekerja.bidang||"")).length}</td>
+    <td>${r.baris.filter(b=>!/^kenek\s+/i.test(labelBidang(b.pekerja))).length}</td>
+    <td>${r.baris.filter(b=>/^kenek\s+/i.test(labelBidang(b.pekerja))).length}</td>
     <td>${r.baris.length}</td><td>${fmtHari(r.total.totalHari)}</td>
     <td>${fmtHari(r.baris.reduce((t,b)=>t+b.lemburSore,0))}</td>
     <td>${fmtHari(r.baris.reduce((t,b)=>t+b.lemburPagi,0))}</td>
@@ -652,7 +652,7 @@ function barisExcelPeran(r){
      "Upah / Hari","Total Upah","Potong Kasbon","Diterima"].map(h=>({v:h,s:ST.header}))];
   for(const g of peranGrupDari(r)){
     for(const b of g.baris)baris.push([
-      {v:g.nama,s:ST.teks},{v:b.pekerja.nama,s:ST.nama},{v:b.pekerja.bidang||"-",s:ST.teks},
+      {v:g.nama,s:ST.teks},{v:b.pekerja.nama,s:ST.nama},{v:labelBidang(b.pekerja)||"-",s:ST.teks},
       {v:b.totalHari,t:"n",s:ST.tengah},{v:b.lemburSore,t:"n",s:ST.tengah},
       {v:b.lemburPagi,t:"n",s:ST.tengah},{v:b.grandTotalHari,t:"n",s:ST.tengah},
       {v:b.pekerja.upah,t:"n",s:ST.uang},{v:b.hak,t:"n",s:ST.uang},
@@ -694,7 +694,7 @@ function tabelPeranHtml(r){
   if(!r.baris.length)return`<p class="besar">Belum ada pekerja.</p>`;
   const isi=peranGrupDari(r).map(g=>`
     ${g.baris.map(b=>`<tr><td>${esc(g.nama)}</td><td class="nama">${esc(b.pekerja.nama)}</td>
-      <td>${esc(b.pekerja.bidang||"-")}</td><td>${fmtHari(b.totalHari)}</td>
+      <td>${esc(labelBidang(b.pekerja)||"-")}</td><td>${fmtHari(b.totalHari)}</td>
       <td>${fmtHari(b.lemburSore)}</td><td>${fmtHari(b.lemburPagi)}</td>
       <td>${fmtHari(b.grandTotalHari)}</td><td class="kanan">${rp(b.pekerja.upah)}</td>
       <td class="kanan">${rp(b.hak)}</td><td class="kanan">${rp(b.potongKasbon)}</td>
@@ -820,7 +820,7 @@ function eksporPdfDari(r){
       <th rowspan="2">LEMBUR MASUK SORE</th><th rowspan="2">LEMBUR MASUK PAGI</th></tr>
       <tr><th>MASUK</th><th>PULANG</th></tr></thead><tbody>
       ${b.perHari.map((h,i)=>{const a=absenDi(b.pekerja.id,h.tanggal),d=parseIso(h.tanggal);
-        return`<tr>${i===0?`<td class="nama" rowspan="${b.perHari.length}">${esc(b.pekerja.nama)}${b.pekerja.bidang?" ("+esc(b.pekerja.bidang)+")":""}</td>`:""}
+        return`<tr>${i===0?`<td class="nama" rowspan="${b.perHari.length}">${esc(b.pekerja.nama)}${labelBidang(b.pekerja)?" ("+esc(labelBidang(b.pekerja))+")":""}</td>`:""}
         <td>${HARI[d.getDay()]}</td><td>${tglSlash(h.tanggal)}</td>
         <td>${a&&a.jamMasuk?esc(a.jamMasuk):"-"}</td><td>${a&&a.jamKeluar?esc(a.jamKeluar):"-"}</td>
         <td>${fmtHari(h.pecahan||0)}</td>
@@ -1128,7 +1128,7 @@ function tabelRekapHtml(r){
   if(!r.baris.length)return`<p class="besar">Belum ada pekerja. Tambah pekerja dulu, rekapnya otomatis terisi.</p>`;
   const kepala=kolomRekap(r).map(h=>`<th>${esc(h)}</th>`).join("");
   const isi=r.baris.map((b,i)=>`<tr><td>${i+1}</td><td class="nama">${esc(b.pekerja.nama)}</td>
-    <td>${esc(b.pekerja.bidang||"-")}</td>
+    <td>${esc(labelBidang(b.pekerja)||"-")}</td>
     ${b.perHari.map(h=>`<td>${h.pecahan?fmtHari(h.pecahan):"0"}</td>`).join("")}
     <td><strong>${fmtHari(b.totalHari)}</strong></td>
     <td class="kanan">${rp(b.pekerja.upah)}</td><td class="kanan">${rp(b.kotor)}</td>
