@@ -302,16 +302,19 @@ function refKolom(i){let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharC
 function sheetXml(baris,opsi={}){
   const cols=(opsi.lebar||[]).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("");
   const rows=baris.map((sel,r)=>{
-    const cells=sel.map((c,i)=>{if(c==null||c.v===""||c.v==null)return"";
+    const cells=sel.map((c,i)=>{if(c==null)return"";
+      if(c.v===""||c.v==null)return c.s?`<c r="${refKolom(i)}${r+1}" s="${c.s}"/>`:"";
       const ref=refKolom(i)+(r+1),st=c.s?` s="${c.s}"`:"";
       return c.t==="n"?`<c r="${ref}"${st}><v>${c.v}</v></c>`
         :`<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(c.v)}</t></is></c>`}).join("");
     return`<row r="${r+1}"${opsi.tinggi&&opsi.tinggi[r]?` ht="${opsi.tinggi[r]}" customHeight="1"`:""}>${cells}</row>`}).join("");
   const gabung=(opsi.gabung||[]).length
     ?`<mergeCells count="${opsi.gabung.length}">${opsi.gabung.map(g=>`<mergeCell ref="${g}"/>`).join("")}</mergeCells>`:"";
+  const breaks=(opsi.breaks||[]).length
+    ?`<rowBreaks count="${opsi.breaks.length}" manualBreakCount="${opsi.breaks.length}">${opsi.breaks.map(b=>`<brk id="${b}" man="1"/>`).join("")}</rowBreaks>`:"";
   const beku=opsi.bekuBaris?`<sheetViews><sheetView workbookViewId="0"><pane ySplit="${opsi.bekuBaris}" topLeftCell="A${opsi.bekuBaris+1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>`:"";
   return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${beku}<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${cols}</cols><sheetData>${rows}</sheetData>${gabung}<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/><pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5"/></worksheet>`;
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${beku}<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols>${cols}</cols><sheetData>${rows}</sheetData>${gabung}<pageSetup orientation="landscape" paperSize="9" fitToWidth="1" fitToHeight="0"/>${breaks}<pageMargins left="0.35" right="0.35" top="0.5" bottom="0.5"/></worksheet>`;
 }
 const ST={judul:1,subjudul:2,header:3,teks:4,nama:5,tengah:6,uang:7,uangTebal:8,totalTeks:9,totalTengah:10,totalUang:11,tengahTebal:12,uangPolos:13,teksTebalPolos:14};
 function stylesXml(){return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -441,14 +444,15 @@ function barisExcelTemplate(r){
   const H=v=>({v,s:ST.header}),T=v=>({v,s:ST.tengah}),
     N=(v,t)=>({v,t:t||"s",s:ST.tengah}),TB=v=>({v,t:"n",s:ST.tengahTebal});
   baris.push([{v:kop.judul,s:ST.judul}],[{v:kop.sub,s:ST.subjudul}],[]);
-  gabung.push("A1:H1","A2:H2");
+  gabung.push("A1:I1","A2:I2");const breaks=[];
   for(const b of r.baris){
     const k=baris.length+1; // baris header pertama (1-based)
+    if(k>4)breaks.push(k-2);
     baris.push([H("NAMA"),H("HARI"),H("TANGGAL"),H("JAM KERJA"),null,
-      H("HARIAN"),H("LEMBUR MASUK SORE"),H("LEMBUR MASUK PAGI")]);
-    baris.push([null,null,null,H("MASUK"),H("PULANG"),null,null,null]);
+      H("HARIAN"),H("LEMBUR MASUK SORE"),H("LEMBUR MASUK PAGI"),H("KASBON")]);
+    baris.push([null,null,null,H("MASUK"),H("PULANG"),null,null,null,null]);
     gabung.push(`A${k}:A${k+1}`,`B${k}:B${k+1}`,`C${k}:C${k+1}`,`D${k}:E${k}`,
-      `F${k}:F${k+1}`,`G${k}:G${k+1}`,`H${k}:H${k+1}`);
+      `F${k}:F${k+1}`,`G${k}:G${k+1}`,`H${k}:H${k+1}`,`I${k}:I${k+1}`);
     const awalData=baris.length+1;
     b.perHari.forEach((h,i)=>{
       const a=absenDi(b.pekerja.id,h.tanggal),d=parseIso(h.tanggal);
@@ -458,27 +462,32 @@ function barisExcelTemplate(r){
         T(a&&a.jamMasuk?a.jamMasuk:"-"),T(a&&a.jamKeluar?a.jamKeluar:"-"),
         N(h.pecahan||0,"n"),
         h.lemburSore?N(h.lemburSore,"n"):T("-"),
-        h.lemburPagi?N(h.lemburPagi,"n"):T("-")]);
+        h.lemburPagi?N(h.lemburPagi,"n"):T("-"),
+        (()=>{const kb=S.kasbon.filter(x=>x.pekerjaId===b.pekerja.id&&x.tanggal===h.tanggal)
+          .reduce((t,x)=>t+(x.jumlah||0),0);
+          return kb?{v:kb,t:"n",s:ST.uang}:T("-")})()]);
     });
     if(b.perHari.length>1)gabung.push(`A${awalData}:A${awalData+b.perHari.length-1}`);
     let row=baris.length+1;
-    baris.push([null,null,null,{v:"TOTAL",s:ST.tengahTebal},null,
-      TB(b.totalHari),TB(b.lemburSore),TB(b.lemburPagi)]);
-    gabung.push(`D${row}:E${row}`);row++;
-    baris.push([null,null,null,{v:"GRAND TOTAL",s:ST.tengahTebal},null,
-      TB(b.grandTotalHari),null,null]);
-    gabung.push(`D${row}:E${row}`,`F${row}:H${row}`);row++;
-    baris.push([null,null,null,{v:"UPAH",s:ST.tengahTebal},null,
+    const KOS={v:"",s:ST.tengahTebal};
+    baris.push([KOS,KOS,KOS,{v:"TOTAL",s:ST.tengahTebal},null,
+      TB(b.totalHari),TB(b.lemburSore),TB(b.lemburPagi),
+      b.potongKasbon?{v:b.potongKasbon,t:"n",s:ST.uangTebal}:TB(0)]);
+    gabung.push(`A${row}:C${row}`,`D${row}:E${row}`);row++;
+    baris.push([KOS,KOS,KOS,{v:"GRAND TOTAL",s:ST.tengahTebal},null,
+      TB(b.grandTotalHari),null,null,KOS]);
+    gabung.push(`A${row}:C${row}`,`D${row}:E${row}`,`F${row}:H${row}`);row++;
+    baris.push([KOS,KOS,KOS,{v:"UPAH",s:ST.tengahTebal},null,
       TB(b.grandTotalHari),{v:b.pekerja.upah,t:"n",s:ST.uangTebal},
-      {v:b.hak,t:"n",s:ST.uangTebal}]);
-    gabung.push(`D${row}:E${row}`);row++;
+      {v:b.hak,t:"n",s:ST.uangTebal},KOS]);
+    gabung.push(`A${row}:C${row}`,`D${row}:E${row}`);row++;
     if(b.potongKasbon>0){
-      baris.push([null,null,null,{v:"POTONG KASBON",s:ST.tengahTebal},null,null,null,
+      baris.push([KOS,KOS,KOS,{v:"POTONG KASBON",s:ST.tengahTebal},null,null,null,null,
         {v:-b.potongKasbon,t:"n",s:ST.uangTebal}]);
-      gabung.push(`D${row}:G${row}`);row++;
-      baris.push([null,null,null,{v:"DITERIMA",s:ST.tengahTebal},null,null,null,
+      gabung.push(`A${row}:C${row}`,`D${row}:H${row}`);row++;
+      baris.push([KOS,KOS,KOS,{v:"DITERIMA",s:ST.tengahTebal},null,null,null,null,
         {v:b.bersih,t:"n",s:ST.uangTebal}]);
-      gabung.push(`D${row}:G${row}`);row++;
+      gabung.push(`A${row}:C${row}`,`D${row}:H${row}`);row++;
     }
     baris.push([]);
   }
@@ -486,22 +495,22 @@ function barisExcelTemplate(r){
   for(const b of r.baris){
     const row=baris.length+1;
     baris.push([{v:b.pekerja.nama.toUpperCase(),s:ST.teksTebalPolos},null,null,null,null,null,null,
-      {v:b.hak,t:"n",s:ST.uangPolos}]);
+      null,{v:b.hak,t:"n",s:ST.uangPolos}]);
     gabung.push(`A${row}:C${row}`);
   }
   let row=baris.length+1;
   baris.push([{v:"TOTAL",s:ST.teksTebalPolos},null,null,null,null,null,null,
-    {v:r.total.hak,t:"n",s:ST.uangPolos}]);
+    null,{v:r.total.hak,t:"n",s:ST.uangPolos}]);
   gabung.push(`A${row}:C${row}`);row++;
   if(r.total.potongKasbon>0){
     baris.push([{v:"POTONG KASBON",s:ST.teksTebalPolos},null,null,null,null,null,null,
-      {v:r.total.potongKasbon,t:"n",s:ST.uangPolos}]);
+      null,{v:r.total.potongKasbon,t:"n",s:ST.uangPolos}]);
     gabung.push(`A${row}:C${row}`);row++;
     baris.push([{v:"SISA DIBAYAR",s:ST.teksTebalPolos},null,null,null,null,null,null,
-      {v:r.total.bersih,t:"n",s:ST.uangPolos}]);
+      null,{v:r.total.bersih,t:"n",s:ST.uangPolos}]);
     gabung.push(`A${row}:C${row}`);
   }
-  return{baris,gabung};
+  return{baris,gabung,breaks};
 }
 
 
@@ -742,7 +751,7 @@ function buatXlsxDari(r,mode){
   mode=mode||(typeof modeLaporan!=="undefined"?modeLaporan:"lengkap");
   const tpl=barisExcelTemplate(r);
   const sheetTemplate=sheetXml(tpl.baris,{
-    lebar:[26,13,15,11,11,11,18,18],gabung:tpl.gabung,tinggi:{0:26}});
+    lebar:[26,13,15,11,11,11,18,18,16],gabung:tpl.gabung,breaks:tpl.breaks,tinggi:{0:26}});
   const sheetPeran=sheetXml(barisExcelPeran(r),{
     lebar:[14,26,18,12,14,14,13,15,16,16,17],gabung:["A1:K1","A2:K2"],bekuBaris:4,tinggi:{0:26,3:34}});
   const sheetKategori=sheetXml(barisExcelKategori(r),{
