@@ -321,14 +321,14 @@ function stylesXml(){return`<?xml version="1.0" encoding="UTF-8" standalone="yes
 <font><sz val="11"/><name val="Calibri"/></font>
 <font><b/><sz val="16"/><name val="Calibri"/></font>
 <font><sz val="11"/><color rgb="FF3D4F61"/><name val="Calibri"/></font>
-<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+<font><b/><sz val="11"/><name val="Calibri"/></font>
 <font><b/><sz val="11"/><name val="Calibri"/></font>
 </fonts>
 <fills count="4">
 <fill><patternFill patternType="none"/></fill>
 <fill><patternFill patternType="gray125"/></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FF0F2A43"/></patternFill></fill>
-<fill><patternFill patternType="solid"><fgColor rgb="FFFFEDD5"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill>
+<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill>
 </fills>
 <borders count="2">
 <border><left/><right/><top/><bottom/><diagonal/></border>
