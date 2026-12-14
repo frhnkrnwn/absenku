@@ -136,15 +136,26 @@ const POLA_JAM={
   campuran:{label:"Sen–Jum sore, Sab–Min pagi",
     hari:d=>(d>=1&&d<=5)?{masuk:"16:00",pulang:"00:00",lemburSampai:"04:00"}
       :{masuk:"08:00",pulang:"16:00",lemburSampai:"22:00"}}};
-function jadwalHari(d){ // d: 0=Minggu..6=Sabtu
+function tambahJamStr(jam,n){const m=((keMenitJam(jam)??0)+n*60)%(24*60);
+  return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}
+function jadwalHari(d){ // d: 0=Minggu..6=Sabtu; selalu ada lemburSampai
   const j=S.set.jadwalJam&&S.set.jadwalJam[d];
-  return j||{masuk:S.set.aturanJam.masuk,pulang:S.set.aturanJam.pulang};}
+  const dasar=j||{masuk:S.set.aturanJam.masuk,pulang:S.set.aturanJam.pulang,
+    lemburSampai:S.set.aturanJam.lemburSoreSampai};
+  if(dasar.lemburSampai)return dasar;
+  // jadwal lama hasil simpan pengaturan tidak menyimpan lemburSampai:
+  // sore-dini hari (pulang lewat tengah malam) lembur penuh +4 jam (00.00->04.00),
+  // pagi lembur penuh +6 jam (16.00->22.00)
+  const lewatTengahMalam=(keMenitJam(dasar.pulang)??0)<=(keMenitJam(dasar.masuk)??0);
+  return{...dasar,lemburSampai:tambahJamStr(dasar.pulang,lewatTengahMalam?4:6)};}
+function jamTengahLembur(j){ // titik 1½ hari: tengah jendela lembur
+  const m=(keMenitJam(j.pulang)+((keMenitJam(j.lemburSampai)-keMenitJam(j.pulang)+1440)%1440)/2)%1440;
+  return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}
+function durasiJadwal(j){return ((keMenitJam(j.pulang)-keMenitJam(j.masuk)+1440)%1440)/60-(+S.set.aturanJam.istirahat||0)}
 function aturanUntukTanggal(tanggal){
   const j=jadwalHari(parseIso(tanggal).getDay());
-  const tambahJam=(jam,n)=>{const m=((keMenitJam(jam)??0)+n*60)%(24*60);
-    return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
   return{...S.set.aturanJam,masuk:j.masuk,pulang:j.pulang,
-    lemburSoreSampai:j.lemburSampai||tambahJam(j.pulang,6),lemburPagiDari:tambahJam(j.masuk,-6)};}
+    lemburSoreSampai:j.lemburSampai,lemburPagiDari:tambahJamStr(j.masuk,-6)};}
 function pecahanDariJam(jamMasuk,jamKeluar,istirahatJam=0,jamStandar=7,aturan){
   const masuk=keMenitJam(jamMasuk),keluar0=keMenitJam(jamKeluar);
   if(masuk==null||keluar0==null)return null;
@@ -906,10 +917,12 @@ function vBeranda(){
     <p class="besar"><strong>2. Jam kerja</strong></p>
     <div class="chips">${Object.entries(POLA_JAM).map(([k,v])=>
       `<button class="chip ${S.set.polaJam===k?"aktif":""}" onclick="pakaiPolaJam('${k}')">${v.label}</button>`).join("")}</div>
-    <p class="label">Senin–Jumat ${jadwalHari(1).masuk}–${jadwalHari(1).pulang} = 1 hari,
-      lanjut s/d ${jadwalHari(1).lemburSampai||""} = 2 hari (di tengahnya 1½ hari).<br>
-      Sabtu–Minggu ${jadwalHari(6).masuk}–${jadwalHari(6).pulang} = 1 hari,
-      lanjut s/d ${jadwalHari(6).lemburSampai||""} = 2 hari.<br>
+    <p class="label">Senin–Jumat ${jadwalHari(1).masuk.replace(":",".")}–${jadwalHari(1).pulang.replace(":",".")} = 1 hari (${fmtHari(durasiJadwal(jadwalHari(1)))} jam),
+      lanjut s/d ${jamTengahLembur(jadwalHari(1)).replace(":",".")} = 1½ hari,
+      s/d ${jadwalHari(1).lemburSampai.replace(":",".")} = 2 hari.<br>
+      Sabtu–Minggu ${jadwalHari(6).masuk.replace(":",".")}–${jadwalHari(6).pulang.replace(":",".")} = 1 hari (${fmtHari(durasiJadwal(jadwalHari(6)))} jam),
+      lanjut s/d ${jamTengahLembur(jadwalHari(6)).replace(":",".")} = 1½ hari,
+      s/d ${jadwalHari(6).lemburSampai.replace(":",".")} = 2 hari.<br>
       Jam persisnya bisa diubah di Lainnya → Aturan jam kerja.</p>
     <p class="besar"><strong>3. Tambah pekerja</strong></p>
     <button class="tombol-besar" onclick="keView('pekerja')">➕ Tambah pekerja</button>
@@ -995,7 +1008,8 @@ function vAbsen(){
     ${(()=>{const at=aturanUntukTanggal(tanggalAbsen);
       const tengah=(()=>{const m=(keMenitJam(at.pulang)+((keMenitJam(at.lemburSoreSampai)-keMenitJam(at.pulang)+1440)%1440)/2)%1440;
         return String(Math.floor(m/60)).padStart(2,"0")+"."+String(m%60).padStart(2,"0")})();
-      return`<p class="label">Jam kerja hari ini: ${at.masuk.replace(":",".")}–${at.pulang.replace(":",".")} = 1 hari (8 jam) ·
+      const durasi=((keMenitJam(at.pulang)-keMenitJam(at.masuk)+1440)%1440)/60-(+at.istirahat||0);
+      return`<p class="label">Jam kerja hari ini: ${at.masuk.replace(":",".")}–${at.pulang.replace(":",".")} = 1 hari (${fmtHari(durasi)} jam) ·
       lanjut s/d ${tengah} = 1½ hari · s/d ${at.lemburSoreSampai.replace(":",".")} = 2 hari.
       <button class="sekunder kecil" onclick="keView('lainnya')">Atur jam</button></p>`})()}
     <div class="nav-tiga">
@@ -1390,7 +1404,7 @@ function vLainnya(){
     Sesudah ubah jam per hari, ketuk Simpan pengaturan di bawah.</p>
     <label>Jam kerja standar 1 hari (buat hitung jam masuk–keluar)
       <input id="setJamStandar" type="number" inputmode="decimal" min="1" step="0.5"
-        value="${S.set.jamStandar||7}"></label>
+        value="${S.set.jamStandar||8}"></label>
     <div class="grid">
       <label>Jam masuk standar<input id="aturMasuk" type="time" value="${esc(S.set.aturanJam.masuk)}"></label>
       <label>Jam pulang standar (= 1 hari)<input id="aturPulang" type="time" value="${esc(S.set.aturanJam.pulang)}"></label>
@@ -1428,21 +1442,29 @@ function vLainnya(){
     <input id="fileCadangan" type="file" accept="application/json" hidden onchange="pulihkanCadangan(this)">
   </div>
   <div class="kartu"><h2>Proyek baru</h2>
-    <p class="besar">Hapus semua data, mulai dari kosong. Cadangan lama terunduh otomatis dulu. Pengaturan tetap.</p>
+    <p class="besar">Hapus semua data, mulai dari kosong. Cadangan lama terunduh otomatis dulu. Nama proyek dan jam kerja diatur ulang dari awal, tema tetap.</p>
     <button class="bahaya tombol-besar" onclick="mulaiProyekBaru()">🗑️ Hapus semuanya — mulai proyek baru</button>
   </div>
   <div class="kartu"><details class="lipat"><summary><strong>Bantuan — cara pakai</strong></summary>
-    <p class="besar"><strong>1. Tambah pekerja</strong> di menu Pekerja. Pilih dulu perannya:
+    <p class="besar"><strong>1. Atur proyek dulu</strong> di Beranda waktu masih kosong:
+    isi nama proyek, pilih jam kerja (masuk pagi, masuk sore–dini hari, atau
+    Senin–Jumat sore dan Sabtu–Minggu pagi). 1 hari = 8 jam kerja normal,
+    lanjut lembur jadi 1½ hari, lanjut lagi jadi 2 hari. Tiap proyek boleh beda
+    jam, ubah per hari di Lainnya → Aturan jam kerja.</p>
+    <p class="besar"><strong>2. Tambah pekerja</strong> di menu Pekerja. Pilih dulu perannya:
     tukang, kenek, pengawas, atau lainnya. Bidang ketik sendiri, isi upah per hari.</p>
-    <p class="besar"><strong>2. Absen tiap hari</strong> di menu Absen. Ketuk pecahan harinya
-    (tidak masuk, 0,5, 1, 1,5, 2 hari), atau ketuk Masuk sekarang / Pulang sekarang —
+    <p class="besar"><strong>3. Absen tiap hari</strong> di menu Absen. Ketuk pecahan harinya
+    (lembur setengah hari langsung ketuk 1,5 hari, tidak usah isi jam).
+    Salah ketuk tinggal ketuk chip yang benar; salah satu hari bisa dihapus
+    semua absen hari itu saja, hari lain aman. Pilihan harinya tidak masuk,
+    0,5, 1, 1,5, 2 hari, atau ketuk Masuk sekarang / Pulang sekarang —
     jamnya kehitung sendiri, termasuk lembur sore dan pagi.</p>
-    <p class="besar"><strong>3. Kasbon</strong> dicatat di menu Rekap. Dipotong otomatis
+    <p class="besar"><strong>4. Kasbon</strong> dicatat di menu Rekap. Dipotong otomatis
     dari gajian orang itu saja, tidak menyebar ke orang lain.</p>
-    <p class="besar"><strong>4. Rekap & ekspor</strong> di menu Rekap. Gajian mingguan
+    <p class="besar"><strong>5. Rekap & ekspor</strong> di menu Rekap. Gajian mingguan
     kehitung otomatis. Bisa dihitung per peran (tukang doang, pengawas doang),
     per pemborong, atau lengkap per hari. Ekspor Excel atau PDF buat dikirim.</p>
-    <p class="besar"><strong>5. Sesudah dibayar</strong>, ketuk "Tandai sudah dibayar"
+    <p class="besar"><strong>6. Sesudah dibayar</strong>, ketuk "Tandai sudah dibayar"
     supaya potongan kasbon permanen.</p>
     <p class="besar"><strong>Ganti proyek?</strong> Pakai "Hapus semuanya — mulai proyek
     baru" di atas. Cadangan data lama terunduh otomatis dulu.</p>
@@ -1459,16 +1481,18 @@ if(typeof window!=="undefined")window.simpanPengaturan=()=>{
   S.set.namaUsaha=$("#setUsaha").value.trim();
   S.set.hariGajian=+$("#setGajian").value;
   S.set.tema=$("#setTema").value;S.set.huruf=$("#setHuruf").value;
-  S.set.jamStandar=Math.max(1,+$("#setJamStandar").value||7);
+  S.set.jamStandar=Math.max(1,+$("#setJamStandar").value||8);
   S.set.aturanJam={masuk:$("#aturMasuk").value||"08:00",pulang:$("#aturPulang").value||"16:00",
     istirahat:Math.max(0,+$("#aturIstirahat").value||0),
     lemburSoreSampai:$("#aturSoreSampai").value||"22:00",
     lemburSoreHari:Math.max(0,+$("#aturSoreHari").value||0),
     lemburPagiDari:$("#aturPagiDari").value||"02:00",
     lemburPagiHari:Math.max(0,+$("#aturPagiHari").value||0)};
+  const jadwalLama={};for(let d=0;d<7;d++)jadwalLama[d]=jadwalHari(d);
   S.set.jadwalJam={};for(let d=0;d<7;d++){
     const m=$("#jadwalMasuk"+d),pl=$("#jadwalPulang"+d);
-    if(m&&pl)S.set.jadwalJam[d]={masuk:m.value||"08:00",pulang:pl.value||"16:00"};}
+    if(m&&pl)S.set.jadwalJam[d]={masuk:m.value||"08:00",pulang:pl.value||"16:00",
+      lemburSampai:jadwalLama[d].lemburSampai};}
   simpan();terapkanTema();render();toast("Pengaturan tersimpan");
 };
 if(typeof window!=="undefined")if(typeof window!=="undefined")window.isiDemo=()=>{
@@ -1485,7 +1509,8 @@ if(typeof window!=="undefined")window.mulaiProyekBaru=()=>{
   unduh("cadangan-absenku-sebelum-proyek-baru-"+hariIni()+".json",
     new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));
   const setLama=S.set;
-  S=bawaan();S.set={...setLama,namaUsaha:"",polaJam:"pagi",jadwalJam:null};
+  S=bawaan();S.set={...setLama,namaUsaha:"",polaJam:"pagi",jadwalJam:null,
+    jamStandar:8,aturanJam:bawaan().set.aturanJam};
   simpan();seninRekap=seninDari(hariIni());tanggalAbsen=hariIni();view="beranda";
   render();toast("Proyek baru dimulai — aplikasi kosong, cadangan lama terunduh");
 };

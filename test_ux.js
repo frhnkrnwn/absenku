@@ -42,6 +42,26 @@ const Sisi=S;S=bawaan();
 __hasil.kosong={beranda:vBeranda(),absen:vAbsen(),rekap:vRekap(),
   pekerja:vPekerja(),lainnya:vLainnya()};
 S=Sisi;
+// pola jam proyek (14 Des): setup awal, campuran Sen-Jum sore Sab-Min pagi,
+// 1 hari=8 jam, lembur 02.00=1,5 dan 04.00=2, hapus absen satu hari saja
+S=bawaan();__hasil.setupAwal=vBeranda();
+pakaiPolaJam("campuran");
+__hasil.campuran={senin:jadwalHari(1),sabtu:jadwalHari(6),
+  senin02:pecahanDariJam("16:00","02:00",0,8,aturanUntukTanggal("2026-12-14")).totalHari,
+  senin04:pecahanDariJam("16:00","04:00",0,8,aturanUntukTanggal("2026-12-14")).totalHari,
+  sabtu20:pecahanDariJam("08:00","20:00",0,8,aturanUntukTanggal("2026-12-19")).totalHari};
+// jadwal lama hasil simpan pengaturan (tanpa lemburSampai) tidak boleh geser batas lembur
+S.set.jadwalJam={1:{masuk:"16:00",pulang:"00:00"},6:{masuk:"08:00",pulang:"16:00"}};
+__hasil.jadwalLama={senin:jadwalHari(1).lemburSampai,sabtu:jadwalHari(6).lemburSampai};
+// hapus semua absen hari ini: hari lain aman
+S=bawaan();S.pekerja=[{id:"p1",nama:"A",peran:"Tukang",bidang:"",upah:200000,aktif:true}];
+S.absen=[{id:"a1",pekerjaId:"p1",tanggal:"2026-12-13",pecahan:1,lemburSore:0,lemburPagi:0},
+  {id:"a2",pekerjaId:"p1",tanggal:"2026-12-14",pecahan:1.5,lemburSore:.5,lemburPagi:0}];
+tanggalAbsen="2026-12-14";globalThis.confirm=()=>true;
+__hasil.tombolHapusHari=vAbsen().includes("Hapus semua absen hari ini");
+hapusSemuaAbsenHari();
+__hasil.sisaAbsen=S.absen.map(a=>a.tanggal).join(",");
+S=Sisi;
 `,ctx);
 const h=ctx.__hasil;
 for(const v of ["beranda","absen","rekap","pekerja","lainnya","kasbon"])
@@ -99,4 +119,19 @@ assert.ok(h.lainnya.includes("Aturan jam kerja")&&h.lainnya.includes("Bantuan"),
 assert.ok(h.lainnya.includes("Hapus semuanya"),"tombol proyek baru hilang");
 for(const v of ["beranda","absen","rekap","pekerja","lainnya"])
   assert.ok(!h.kosong[v].includes("tabel-geser"),"layar kosong "+v+" ada tabel geser");
-console.log("TES UX: SEMUA LULUS (6 view + 5 mode laporan, peran jelas, layar sederhana, massal aman, format data utuh)");
+assert.ok(h.setupAwal.includes("1. Nama proyek")&&h.setupAwal.includes("2. Jam kerja")
+  &&h.setupAwal.includes("Sen–Jum sore, Sab–Min pagi"),"setup awal proyek+jam hilang");
+assert.ok(h.setupAwal.includes("22.00")&&!h.setupAwal.includes("s/d  ="),
+  "label lembur setup awal kosong");
+assert.deepStrictEqual([h.campuran.senin.masuk,h.campuran.senin.pulang,h.campuran.senin.lemburSampai],
+  ["16:00","00:00","04:00"],"pola campuran Senin salah");
+assert.deepStrictEqual([h.campuran.sabtu.masuk,h.campuran.sabtu.pulang,h.campuran.sabtu.lemburSampai],
+  ["08:00","16:00","22:00"],"pola campuran Sabtu salah");
+assert.strictEqual(h.campuran.senin02,1.5,"Senin 16.00-02.00 harus 1,5 hari");
+assert.strictEqual(h.campuran.senin04,2,"Senin 16.00-04.00 harus 2 hari");
+assert.strictEqual(h.campuran.sabtu20,1.5,"Sabtu 08.00-20.00 harus 1,5 hari");
+assert.strictEqual(h.jadwalLama.senin,"04:00","jadwal lama Senin batas lembur geser");
+assert.strictEqual(h.jadwalLama.sabtu,"22:00","jadwal lama Sabtu batas lembur geser");
+assert.ok(h.tombolHapusHari,"tombol hapus semua absen hari ini hilang");
+assert.strictEqual(h.sisaAbsen,"2026-12-13","hapus hari ini ikut menghapus hari lain");
+console.log("TES UX: SEMUA LULUS (6 view + 5 mode laporan, peran jelas, layar sederhana, massal aman, pola jam proyek, hapus absen per hari, format data utuh)");
