@@ -1707,5 +1707,5 @@ if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
 }
 if(typeof module!=="undefined"&&module.exports){
   module.exports={dataDemo,kelompokDari,kategoriDari,peranDari,peranGrupDari,pecahanDariJam,rekapMinggu,rekapRentang,buatXlsxRentang,buatXlsxDari,daftarTanggal,tandaiDibayar,batalkanBayar,buatXlsx,upahAbsen,
-    seninDari,tambahHari,zipStore,crc32,_setS:v=>{S=v},_getS:()=>S};
+    seninDari,tambahHari,zipStore,crc32,cocokkanKolom,parseCsv,_setS:v=>{S=v},_getS:()=>S};
 }
