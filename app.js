@@ -1601,11 +1601,13 @@ async function bacaZip(buf){
   return files;}
 function parseXlsx(files){
   const dec=new TextDecoder();
+  const lepasEntitas=x=>String(x).replace(/&lt;/g,"<").replace(/&gt;/g,">")
+    .replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,"&");
   let shared=[];
   if(files["xl/sharedStrings.xml"]){
     const xml=dec.decode(files["xl/sharedStrings.xml"]);
     shared=[...xml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>
-      [...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(x=>x[1]).join(""));}
+      [...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(x=>lepasEntitas(x[1])).join(""));}
   const sheetNama=Object.keys(files).find(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n));
   const xml=dec.decode(files[sheetNama]);const baris=[];
   for(const rm of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)){
@@ -1614,12 +1616,18 @@ function parseXlsx(files){
       let col=0;for(const ch of cm[1])col=col*26+(ch.charCodeAt(0)-64);col--;
       const v=/<v>([^<]*)<\/v>/.exec(cm[3]);
       const inline=/<t[^>]*>([^<]*)<\/t>/.exec(cm[3]);
-      sel[col]=/t="s"/.test(cm[2])&&v?shared[+v[1]]||"":inline?inline[1]:v?v[1]:"";}
+      sel[col]=/t="s"/.test(cm[2])&&v?shared[+v[1]]||"":inline?lepasEntitas(inline[1]):v?v[1]:"";}
     baris.push(sel);}
   return baris;}
 function parseCsv(teks){
   const pemisah=teks.split("\n")[0].includes(";")?";":",";
-  return teks.trim().split(/\r?\n/).map(l=>l.split(pemisah).map(x=>x.trim().replace(/^"|"$/g,"")));}
+  return teks.trim().split(/\r?\n/).map(l=>{
+    const sel=[];let cur="",dalamKutip=false;
+    for(let i=0;i<l.length;i++){const c=l[i];
+      if(c==='"'){if(dalamKutip&&l[i+1]==='"'){cur+='"';i++}else dalamKutip=!dalamKutip}
+      else if(c===pemisah&&!dalamKutip){sel.push(cur.trim());cur=""}
+      else cur+=c;}
+    sel.push(cur.trim());return sel;});}
 function cocokkanKolom(baris){
   const kunci={nama:["nama","pekerja","karyawan","tukang","orang"],
     peran:["peran","jabatan","posisi","level"],
@@ -1636,6 +1644,7 @@ function cocokkanKolom(baris){
   for(const [field,ks] of Object.entries(kunci)){
     peta[field]=header.findIndex(h=>ks.some(k=>h.includes(k)));}
   if(peta.nama<0)peta.nama=0;
+  if(peta.hari<0)peta.hari=header.findIndex((h,i)=>i!==peta.upah&&h.trim()==="hari");
   if(peta.hari===peta.upah)peta.hari=-1;
   const hasil=[];
   for(const r of baris.slice(headerIdx+1)){
