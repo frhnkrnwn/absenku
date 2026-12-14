@@ -766,6 +766,10 @@ function buatXlsxDari(r,mode){
   ]);
 }
 function unduh(nama,blob){
+  if(window.AndroidBridge&&window.AndroidBridge.simpanFile){
+    blob.arrayBuffer().then(buf=>{let bin="";const b=new Uint8Array(buf);
+      for(let i=0;i<b.length;i+=8192)bin+=String.fromCharCode.apply(null,b.subarray(i,i+8192));
+      window.AndroidBridge.simpanFile(nama,btoa(bin));});return;}
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nama;
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
@@ -1440,6 +1444,13 @@ function vLainnya(){
       <button class="sekunder" onclick="document.getElementById('fileCadangan').click()">⬆️ Pulihkan cadangan</button>
     </div>
     <input id="fileCadangan" type="file" accept="application/json" hidden onchange="pulihkanCadangan(this)">
+    <p class="besar"><strong>Import dari Excel / CSV</strong></p>
+    <p class="label">Pilih file .xlsx atau .csv berisi daftar pekerja/absen.
+    Aplikasi mencocokkan kolomnya sendiri (nama, peran, bidang, upah, hari),
+    lalu tampil pratinjau buat lu cek sebelum dimasukkan.</p>
+    <button class="sekunder tombol-besar" onclick="document.getElementById('fileImpor').click()">📥 Import Excel / CSV</button>
+    <input id="fileImpor" type="file" accept=".xlsx,.csv,text/csv" hidden onchange="imporFile(this)">
+    <div id="pratinjauImpor"></div>
   </div>
   <div class="kartu"><h2>Proyek baru</h2>
     <p class="besar">Hapus semua data, mulai dari kosong. Cadangan lama terunduh otomatis dulu. Nama proyek dan jam kerja diatur ulang dari awal, tema tetap.</p>
@@ -1559,6 +1570,103 @@ Object.defineProperty(window,"modeLaporan",{get:()=>modeLaporan,set:v=>{modeLapo
 Object.defineProperty(window,"filterAbsen",{get:()=>filterAbsen,set:v=>{filterAbsen=v}});
 Object.defineProperty(window,"S",{get:()=>S,set:v=>{S=v}});
 }
+
+
+/* Import Excel/CSV dengan pencocokan kolom otomatis ("AI" di dalam aplikasi):
+   baca .xlsx (zip+XML) / .csv, tebak kolom nama/peran/bidang/upah/hari dari
+   judul kolomnya, pratinjau dulu, baru dimasukkan sesudah user setuju. */
+let imporSiap=null;
+async function bacaZip(buf){
+  const dv=new DataView(buf),u8=new Uint8Array(buf);let eocd=-1;
+  for(let i=u8.length-22;i>=0;i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+  if(eocd<0)throw new Error("bukan file xlsx");
+  let off=dv.getUint32(eocd+16,true);const files={};
+  while(dv.getUint32(off,true)===0x02014b50){
+    const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true);
+    const nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true);
+    const lho=dv.getUint32(off+42,true);
+    const nama=new TextDecoder().decode(u8.subarray(off+46,off+46+nlen));
+    const lnlen=dv.getUint16(lho+26,true),lelen=dv.getUint16(lho+28,true);
+    const start=lho+30+lnlen+lelen;
+    const comp=u8.subarray(start,start+csize);
+    if(method===0)files[nama]=comp;
+    else{const ds=new DecompressionStream("deflate-raw");
+      files[nama]=new Uint8Array(await new Response(new Blob([comp]).stream().pipeThrough(ds)).arrayBuffer());}
+    off+=46+nlen+elen+clen;}
+  return files;}
+function parseXlsx(files){
+  const dec=new TextDecoder();
+  let shared=[];
+  if(files["xl/sharedStrings.xml"]){
+    const xml=dec.decode(files["xl/sharedStrings.xml"]);
+    shared=[...xml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>
+      [...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(x=>x[1]).join(""));}
+  const sheetNama=Object.keys(files).find(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const xml=dec.decode(files[sheetNama]);const baris=[];
+  for(const rm of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)){
+    const sel=[];
+    for(const cm of rm[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*)>([\s\S]*?)<\/c>/g)){
+      let col=0;for(const ch of cm[1])col=col*26+(ch.charCodeAt(0)-64);col--;
+      const v=/<v>([^<]*)<\/v>/.exec(cm[3]);
+      const inline=/<t[^>]*>([^<]*)<\/t>/.exec(cm[3]);
+      sel[col]=/t="s"/.test(cm[2])&&v?shared[+v[1]]||"":inline?inline[1]:v?v[1]:"";}
+    baris.push(sel);}
+  return baris;}
+function parseCsv(teks){
+  const pemisah=teks.split("\n")[0].includes(";")?";":",";
+  return teks.trim().split(/\r?\n/).map(l=>l.split(pemisah).map(x=>x.trim().replace(/^"|"$/g,"")));}
+function cocokkanKolom(baris){
+  const kunci={nama:["nama","pekerja","karyawan","tukang","orang"],
+    peran:["peran","jabatan","posisi","level"],
+    bidang:["bidang","keahlian","kategori","bagian"],
+    upah:["upah","gaji","bayaran","tarif","harian"],
+    hari:["hari","masuk","absen","kehadiran","total"]};
+  let headerIdx=0,best=-1;
+  baris.slice(0,10).forEach((r,i)=>{
+    const skor=Object.values(kunci).filter(ks=>r.some(c=>
+      ks.some(k=>String(c||"").toLowerCase().includes(k)))).length;
+    if(skor>best){best=skor;headerIdx=i}});
+  const header=baris[headerIdx].map(c=>String(c||"").toLowerCase());
+  const peta={};
+  for(const [field,ks] of Object.entries(kunci)){
+    peta[field]=header.findIndex(h=>ks.some(k=>h.includes(k)));}
+  if(peta.nama<0)peta.nama=0;
+  const hasil=[];
+  for(const r of baris.slice(headerIdx+1)){
+    const nama=String(r[peta.nama]||"").trim();
+    if(!nama||/^(total|grand|subtotal)/i.test(nama))continue;
+    hasil.push({nama,
+      peran:peta.peran>=0?String(r[peta.peran]||"").trim():"",
+      bidang:peta.bidang>=0?String(r[peta.bidang]||"").trim():"",
+      upah:peta.upah>=0?angkaDariNominal(r[peta.upah]):0,
+      hari:peta.hari>=0?parseFloat(String(r[peta.hari]||"").replace(",","."))||0:0});}
+  return hasil;}
+if(typeof window!=="undefined")window.imporFile=async input=>{
+  const f=input.files[0];if(!f)return;
+  try{
+    let baris;
+    if(/\.csv$/i.test(f.name))baris=parseCsv(await f.text());
+    else baris=parseXlsx(await bacaZip(await f.arrayBuffer()));
+    imporSiap=cocokkanKolom(baris);
+    if(!imporSiap.length){toast("Tidak ketemu data pekerja di file itu");return}
+    $("#pratinjauImpor").innerHTML=`<p class="besar"><strong>Pratinjau import (${imporSiap.length} orang)</strong></p>
+      ${imporSiap.slice(0,20).map(o=>`<p class="label">${esc(o.nama)}${o.peran?" · "+esc(o.peran):""}${o.bidang?" · "+esc(o.bidang):""}${o.upah?" · "+rp(o.upah)+"/hari":""}${o.hari?" · "+fmtHari(o.hari)+" hari":""}</p>`).join("")}
+      ${imporSiap.length>20?`<p class="label">…dan ${imporSiap.length-20} orang lagi</p>`:""}
+      <button class="tombol-besar" onclick="masukkanImpor()">✅ Masukkan ${imporSiap.length} orang ini</button>`;
+  }catch(e){toast("File tidak bisa dibaca: "+e.message)}
+  input.value="";};
+if(typeof window!=="undefined")window.masukkanImpor=()=>{
+  if(!imporSiap)return;let baru=0,absenBaru=0;
+  for(const o of imporSiap){
+    let org=S.pekerja.find(p=>p.nama.toLowerCase()===o.nama.toLowerCase());
+    if(!org){org={id:uid(),nama:o.nama,peran:o.peran||"Tukang",bidang:o.bidang,
+      upah:o.upah||0,aktif:true};S.pekerja.push(org);baru++;}
+    if(o.hari>0&&!absenDi(org.id,hariIni())){
+      S.absen.push({id:uid(),pekerjaId:org.id,tanggal:hariIni(),
+        pecahan:Math.min(1,o.hari),lemburSore:Math.max(0,o.hari-1),lemburPagi:0,
+        lemburJam:0,upahSnapshot:org.upah,catatan:"import"});absenBaru++;}}
+  imporSiap=null;simpan();render();
+  toast("Import beres: "+baru+" pekerja baru, "+absenBaru+" absen hari ini");};
 
 if(typeof document!=="undefined"&&document.querySelector(".tabbar")){
   document.querySelectorAll(".tabbar button").forEach(b=>
