@@ -848,8 +848,18 @@ function eksporPdfDari(r){
     ${tabelMode}${blok}${ringkasan}
     <div class="ttd"><div>Mengetahui / Mandor,<div class="garis">( ............................ )</div></div>
     <div>Penerima,<div class="garis">( ............................ )</div></div></div>`;
-  if(window.AndroidBridge&&window.AndroidBridge.cetakPdf){
-    window.AndroidBridge.cetakPdf($("#areaCetak").innerHTML);return;}
+  if(window.AndroidBridge&&window.AndroidBridge.cetakPdfData){
+    const data={judul:kop.judul,sub:kop.sub,orang:r.baris.map(b=>({
+      nama:b.pekerja.nama+(b.pekerja.bidang?" ("+b.pekerja.bidang+")":""),
+      upah:b.pekerja.upah,hak:b.hak,potong:b.potongKasbon,bersih:b.bersih,
+      totalHari:b.totalHari,lemburSore:b.lemburSore,lemburPagi:b.lemburPagi,
+      grand:b.grandTotalHari,
+      hari:b.perHari.map(h=>{const a=absenDi(b.pekerja.id,h.tanggal);
+        return{hari:HARI[parseIso(h.tanggal).getDay()],tanggal:tglSlash(h.tanggal),
+          masuk:a&&a.jamMasuk?a.jamMasuk:"-",pulang:a&&a.jamKeluar?a.jamKeluar:"-",
+          harian:h.pecahan||0,sore:h.lemburSore||0,pagi:h.lemburPagi||0}})})),
+      totalHak:r.total.hak,totalPotong:r.total.potongKasbon,totalBersih:r.total.bersih};
+    window.AndroidBridge.cetakPdfData(JSON.stringify(data));return;}
   toast("Pilih 'Simpan sebagai PDF' di layar cetak");
   setTimeout(()=>window.print(),350);
 }
