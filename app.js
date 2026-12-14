@@ -21,7 +21,7 @@ function sabtuBerikutnya(dari){
   return tambahHari(dari,tambah);
 }
 let editPekerjaId=null;
-let modeLaporan="lengkap"; // lengkap | ringkas | kelompok
+let modeLaporan="lengkap";let pilihanEkspor="semua"; // semua|bidang:<nama>|peran:<nama> // lengkap | ringkas | kelompok
 let filterAbsen="semua"; // semua | tukang | kenek | tidak-masuk | belum
 
 function bawaan(){return{pekerja:[],absen:[],kasbon:[],bayar:[],
@@ -413,7 +413,8 @@ function barisExcelRincian(r){
   const baris=[[{v:"RINCIAN ABSEN HARIAN — "+tglSingkat(r.senin)+" s/d "+tglSingkat(r.akhir),s:ST.judul}],[],
     ["Tanggal","Hari","Nama","Bidang / Jabatan","Jam Masuk","Jam Keluar","Istirahat (jam)","Hari Kerja","Upah / Hari","Upah","Lembur Masuk Sore","Lembur Masuk Pagi","Lembur (Rp)","Total","Catatan"]
       .map(h=>({v:h,s:ST.header}))];
-  const semua=S.absen.filter(a=>a.tanggal>=r.senin&&a.tanggal<=r.akhir)
+  const idIkut=new Set(r.baris.map(b=>b.pekerja.id));
+  const semua=S.absen.filter(a=>a.tanggal>=r.senin&&a.tanggal<=r.akhir&&idIkut.has(a.pekerjaId))
     .sort((a,b)=>a.tanggal<b.tanggal?-1:a.tanggal>b.tanggal?1:0);
   for(const a of semua){
     const org=pekerjaById(a.pekerjaId);if(!org)continue;
@@ -719,8 +720,24 @@ function tabelPeranHtml(r){
       <td class="kanan">${rp(r.total.bersih)}</td></tr></tbody></table></div>`;
 }
 
-function buatXlsx(senin){return buatXlsxDari(rekapMinggu(senin))}
-function buatXlsxRentang(dari,sampai){return buatXlsxDari(rekapRentang(dari,sampai))}
+function saringRekap(r){
+  if(!pilihanEkspor||pilihanEkspor==="semua")return r;
+  const [jenis,nilai]=pilihanEkspor.split(/:(.+)/).filter(Boolean);
+  const baris=r.baris.filter(b=>{
+    if(jenis==="peran")return peranDari(b.pekerja)===nilai;
+    const bidang=labelBidang(b.pekerja).replace(/^kenek\s+/i,"");
+    return bidang.toLowerCase()===String(nilai||"").toLowerCase();});
+  const total={...r.total};
+  total.hak=baris.reduce((t,b)=>t+b.hak,0);
+  total.potongKasbon=baris.reduce((t,b)=>t+b.potongKasbon,0);
+  total.bersih=baris.reduce((t,b)=>t+b.bersih,0);
+  total.totalHari=Math.round(baris.reduce((t,b)=>t+b.totalHari,0)*100)/100;
+  return{...r,baris,total};}
+function labelPilihanEkspor(){
+  if(!pilihanEkspor||pilihanEkspor==="semua")return"";
+  return"-"+pilihanEkspor.split(":").slice(1).join(":").toLowerCase().replace(/[^a-z0-9]+/g,"-");}
+function buatXlsx(senin){return buatXlsxDari(saringRekap(rekapMinggu(senin)))}
+function buatXlsxRentang(dari,sampai){return buatXlsxDari(saringRekap(rekapRentang(dari,sampai)))}
 function buatXlsxDari(r,mode){
   mode=mode||(typeof modeLaporan!=="undefined"?modeLaporan:"lengkap");
   const tpl=barisExcelTemplate(r);
@@ -781,7 +798,7 @@ function unduh(nama,blob){
 function eksporExcel(senin){
   const r=rekapMinggu(senin);
   if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
-  unduh(`rekap-absen-${r.senin}-sd-${r.akhir}.xlsx`,
+  unduh(`rekap-absen-${r.senin}-sd-${r.akhir}${labelPilihanEkspor()}.xlsx`,
     new Blob([buatXlsx(senin)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   toast(modeLaporan==="peran"
     ?"Excel Per Peran terunduh: sheet Per Peran + Absen + Ringkasan + Rincian Harian"
@@ -794,7 +811,7 @@ function eksporExcelRentang(){
   if(!dari||!sampai||sampai<dari){toast("Pilih tanggal dari dan sampai yang benar");return}
   const r=rekapRentang(dari,sampai);
   if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
-  unduh(`rekap-absen-${dari}-sd-${sampai}.xlsx`,
+  unduh(`rekap-absen-${dari}-sd-${sampai}${labelPilihanEkspor()}.xlsx`,
     new Blob([buatXlsxRentang(dari,sampai)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
   toast(modeLaporan==="peran"
     ?"Excel Per Peran rentang ini terunduh: sheet Per Peran + Absen + Ringkasan + Rincian Harian"
@@ -803,9 +820,9 @@ function eksporExcelRentang(){
 function eksporPdfRentang(){
   const dari=$("#rentangDari").value,sampai=$("#rentangSampai").value;
   if(!dari||!sampai||sampai<dari){toast("Pilih tanggal dari dan sampai yang benar");return}
-  eksporPdfDari(rekapRentang(dari,sampai));
+  eksporPdfDari(saringRekap(rekapRentang(dari,sampai)));
 }
-function eksporPdf(senin){eksporPdfDari(rekapMinggu(senin))}
+function eksporPdf(senin){eksporPdfDari(saringRekap(rekapMinggu(senin)))}
 function eksporPdfDari(r){
   if(!r.baris.length){toast("Belum ada pekerja — tambah pekerja dulu");return}
   const kop=kopRekap(r);
@@ -1253,6 +1270,15 @@ function vRekap(){
       lengkap:"Ekspor Excel/PDF berisi blok per orang per hari (jam masuk/pulang, harian, lembur sore/pagi). Di layar ditampilkan ringkasannya."}[modeLaporan]}</p>
     </details>
     ${daftarRekapHtml(r)}
+    <p class="label"><strong>Ekspor untuk siapa?</strong> Pilih bidang/peran buat report mandor masing-masing, lalu ekspor Excel/PDF.</p>
+    <div class="chip-baris" role="group" aria-label="Pilih ekspor untuk siapa">
+      <button class="chip chip-mode ${pilihanEkspor==="semua"?"aktif":""}" aria-pressed="${pilihanEkspor==="semua"}"
+        onclick="pilihanEkspor='semua';render()">${pilihanEkspor==="semua"?"✓ ":""}Semua pekerja</button>
+      ${kategoriDari(r).map(k=>`<button class="chip chip-mode ${pilihanEkspor==="bidang:"+k.nama?"aktif":""}" aria-pressed="${pilihanEkspor==="bidang:"+k.nama}"
+        onclick="pilihanEkspor='bidang:${esc(k.nama)}';render()">${pilihanEkspor==="bidang:"+k.nama?"✓ ":""}${esc(k.nama)} (${k.baris.length} orang)</button>`).join("")}
+      ${PERAN.filter(pr=>r.baris.some(b=>peranDari(b.pekerja)===pr)).map(pr=>`<button class="chip chip-mode ${pilihanEkspor==="peran:"+pr?"aktif":""}" aria-pressed="${pilihanEkspor==="peran:"+pr}"
+        onclick="pilihanEkspor='peran:${pr}';render()">${pilihanEkspor==="peran:"+pr?"✓ ":""}${pr} saja</button>`).join("")}
+    </div>
     <div class="ekspor-baris">
       <button onclick="${bebas?"eksporExcelRentang()":`eksporExcel('${r.senin}')`}">📗 Ekspor Excel (.xlsx)</button>
       <button class="sekunder" onclick="${bebas?"eksporPdfRentang()":`eksporPdf('${r.senin}')`}">📕 Ekspor PDF (siap cetak/kirim)</button>
