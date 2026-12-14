@@ -1008,6 +1008,7 @@ function vAbsen(){
     ${semuaAktif.length?`<div class="progres-absen" role="status">
       <strong>${belumAbsen?`Sudah diabsen ${sudahAbsen} dari ${semuaAktif.length} orang — sisa ${belumAbsen} lagi`:`✅ Semua ${semuaAktif.length} orang sudah diabsen`}</strong>
       <div class="progres-jalur"><span style="width:${semuaAktif.length?Math.round(sudahAbsen/semuaAktif.length*100):0}%"></span></div></div>
+    ${sudahAbsen?`<button class="sekunder tombol-besar" onclick="hapusSemuaAbsenHari()">🗑️ Hapus semua absen hari ini (${sudahAbsen} orang)</button>`:""}
     ${semuaMasuk?"":`<button class="tombol-besar" onclick="absenSemuaSatuHari()">
       ✅ Isi masuk 1 hari: yang belum saja (${belumAbsen} orang)</button>`}
     <div class="chip-baris" role="group" aria-label="Tampilkan">
@@ -1042,6 +1043,12 @@ if(typeof window!=="undefined")window.ketukPecahan=(pekerjaId,tanggal,pecahan)=>
   simpan();render();
   toast(`${org.nama}: ${pecahan===0?"tidak masuk":fmtHari(pecahan)+" hari"} — ${rp(upahAbsen(a).total)}`);
 };
+if(typeof window!=="undefined")window.hapusSemuaAbsenHari=()=>{
+  const n=S.absen.filter(x=>x.tanggal===tanggalAbsen).length;
+  if(!n)return;
+  if(!confirm("Hapus semua absen "+tglPanjang(tanggalAbsen)+" ("+n+" orang)? Hari lain tidak ikut terhapus."))return;
+  S.absen=S.absen.filter(x=>x.tanggal!==tanggalAbsen);simpan();render();
+  toast("Absen "+tglSingkat(tanggalAbsen)+" dihapus semua");};
 if(typeof window!=="undefined")window.hapusAbsenHari=id=>{
   S.absen=S.absen.filter(x=>x.id!==id);simpan();render();toast("Catatan absen hari itu dihapus");};
 if(typeof window!=="undefined")window.ubahJam=(id,field,nilai)=>{
