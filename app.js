@@ -1448,7 +1448,10 @@ function vLainnya(){
     <p class="label">Pilih file .xlsx atau .csv berisi daftar pekerja/absen.
     Aplikasi mencocokkan kolomnya sendiri (nama, peran, bidang, upah, hari),
     lalu tampil pratinjau buat lu cek sebelum dimasukkan.</p>
-    <button class="sekunder tombol-besar" onclick="document.getElementById('fileImpor').click()">📥 Import Excel / CSV</button>
+    <div class="baris-tombol">
+      <button class="sekunder" onclick="unduhTemplate()">📄 Template kosong</button>
+      <button class="sekunder" onclick="document.getElementById('fileImpor').click()">📥 Import Excel / CSV</button>
+    </div>
     <input id="fileImpor" type="file" accept=".xlsx,.csv,text/csv" hidden onchange="imporFile(this)">
     <div id="pratinjauImpor"></div>
   </div>
@@ -1655,6 +1658,27 @@ if(typeof window!=="undefined")window.imporFile=async input=>{
       <button class="tombol-besar" onclick="masukkanImpor()">✅ Masukkan ${imporSiap.length} orang ini</button>`;
   }catch(e){toast("File tidak bisa dibaca: "+e.message)}
   input.value="";};
+if(typeof window!=="undefined")window.unduhTemplate=()=>{
+  const baris=[["Nama","Peran","Bidang","Upah per hari","Hari masuk"],
+    ["Budi Santoso","Tukang","Sipil",200000,1],
+    ["Fajar Nugroho","Kenek","Sipil",175000,1.5],
+    ["Rahman Hakim","Pengawas","Lapangan",300000,1]];
+  const sheet=sheetXml(baris.map((r,i)=>r.map(c=>({v:c,s:i===0?1:0}))),
+    {lebar:[24,14,16,16,14],bekuBaris:1});
+  const xlsx=zipStore([
+    {nama:"[Content_Types].xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+    {nama:"_rels/.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+    {nama:"xl/workbook.xml",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Absen" sheetId="1" r:id="rId1"/></sheets></workbook>`},
+    {nama:"xl/_rels/workbook.xml.rels",isi:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+    {nama:"xl/styles.xml",isi:stylesXml()},
+    {nama:"xl/worksheets/sheet1.xml",isi:sheet}]);
+  unduh("template-absenku.xlsx",new Blob([xlsx],
+    {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+  toast("Template kosong terunduh");};
 if(typeof window!=="undefined")window.masukkanImpor=()=>{
   if(!imporSiap)return;let baru=0,absenBaru=0;
   for(const o of imporSiap){
