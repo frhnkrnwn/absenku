@@ -1465,7 +1465,7 @@ if(typeof window!=="undefined")window.mulaiProyekBaru=()=>{
   unduh("cadangan-absenku-sebelum-proyek-baru-"+hariIni()+".json",
     new Blob([JSON.stringify(S,null,2)],{type:"application/json"}));
   const setLama=S.set;
-  S=bawaan();S.set={...setLama,namaUsaha:""};
+  S=bawaan();S.set={...setLama,namaUsaha:"",polaJam:"pagi",jadwalJam:null};
   simpan();seninRekap=seninDari(hariIni());tanggalAbsen=hariIni();view="beranda";
   render();toast("Proyek baru dimulai — aplikasi kosong, cadangan lama terunduh");
 };
