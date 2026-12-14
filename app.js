@@ -992,6 +992,12 @@ function vAbsen(){
   return`<h1>Absen</h1>
   <div class="kartu">
     <p class="besar"><strong>${tglPanjang(tanggalAbsen)}</strong></p>
+    ${(()=>{const at=aturanUntukTanggal(tanggalAbsen);
+      const tengah=(()=>{const m=(keMenitJam(at.pulang)+((keMenitJam(at.lemburSoreSampai)-keMenitJam(at.pulang)+1440)%1440)/2)%1440;
+        return String(Math.floor(m/60)).padStart(2,"0")+"."+String(m%60).padStart(2,"0")})();
+      return`<p class="label">Jam kerja hari ini: ${at.masuk.replace(":",".")}–${at.pulang.replace(":",".")} = 1 hari (8 jam) ·
+      lanjut s/d ${tengah} = 1½ hari · s/d ${at.lemburSoreSampai.replace(":",".")} = 2 hari.
+      <button class="sekunder kecil" onclick="keView('lainnya')">Atur jam</button></p>`})()}
     <div class="nav-tiga">
       <button class="sekunder" onclick="tanggalAbsen=tambahHari(tanggalAbsen,-1);render()">◀ Kemarin</button>
       <button class="sekunder" onclick="tanggalAbsen=hariIni();render()">Hari ini</button>
