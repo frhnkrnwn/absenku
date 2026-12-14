@@ -131,10 +131,11 @@ const bulatSetengah=n=>Math.round(n*2)/2; // lembur tahapan 1/2 hari: s/d 20.00 
    kehitung proporsional per seperempat. Masuk lebih pagi dari jam standar
    sampai jam lembur pagi (bawaan 02.00) = lembur pagi penuh +1 hari. */
 const POLA_JAM={
-  pagi:{label:"Masuk pagi",hari:()=>({masuk:"08:00",pulang:"16:00"})},
-  malam:{label:"Masuk sore–dini hari",hari:()=>({masuk:"16:00",pulang:"01:00"})},
+  pagi:{label:"Masuk pagi",hari:()=>({masuk:"08:00",pulang:"16:00",lemburSampai:"22:00"})},
+  malam:{label:"Masuk sore–dini hari",hari:()=>({masuk:"16:00",pulang:"00:00",lemburSampai:"04:00"})},
   campuran:{label:"Sen–Jum sore, Sab–Min pagi",
-    hari:d=>(d>=1&&d<=5)?{masuk:"16:00",pulang:"01:00"}:{masuk:"08:00",pulang:"16:00"}}};
+    hari:d=>(d>=1&&d<=5)?{masuk:"16:00",pulang:"00:00",lemburSampai:"04:00"}
+      :{masuk:"08:00",pulang:"16:00",lemburSampai:"22:00"}}};
 function jadwalHari(d){ // d: 0=Minggu..6=Sabtu
   const j=S.set.jadwalJam&&S.set.jadwalJam[d];
   return j||{masuk:S.set.aturanJam.masuk,pulang:S.set.aturanJam.pulang};}
@@ -143,7 +144,7 @@ function aturanUntukTanggal(tanggal){
   const tambahJam=(jam,n)=>{const m=((keMenitJam(jam)??0)+n*60)%(24*60);
     return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
   return{...S.set.aturanJam,masuk:j.masuk,pulang:j.pulang,
-    lemburSoreSampai:tambahJam(j.pulang,6),lemburPagiDari:tambahJam(j.masuk,-6)};}
+    lemburSoreSampai:j.lemburSampai||tambahJam(j.pulang,6),lemburPagiDari:tambahJam(j.masuk,-6)};}
 function pecahanDariJam(jamMasuk,jamKeluar,istirahatJam=0,jamStandar=7,aturan){
   const masuk=keMenitJam(jamMasuk),keluar0=keMenitJam(jamKeluar);
   if(masuk==null||keluar0==null)return null;
@@ -905,8 +906,10 @@ function vBeranda(){
     <p class="besar"><strong>2. Jam kerja</strong></p>
     <div class="chips">${Object.entries(POLA_JAM).map(([k,v])=>
       `<button class="chip ${S.set.polaJam===k?"aktif":""}" onclick="pakaiPolaJam('${k}')">${v.label}</button>`).join("")}</div>
-    <p class="label">Senin–Jumat ${jadwalHari(1).masuk}–${jadwalHari(1).pulang} ·
-      Sabtu–Minggu ${jadwalHari(6).masuk}–${jadwalHari(6).pulang}.
+    <p class="label">Senin–Jumat ${jadwalHari(1).masuk}–${jadwalHari(1).pulang} = 1 hari,
+      lanjut s/d ${jadwalHari(1).lemburSampai||""} = 2 hari (di tengahnya 1½ hari).<br>
+      Sabtu–Minggu ${jadwalHari(6).masuk}–${jadwalHari(6).pulang} = 1 hari,
+      lanjut s/d ${jadwalHari(6).lemburSampai||""} = 2 hari.<br>
       Jam persisnya bisa diubah di Lainnya → Aturan jam kerja.</p>
     <p class="besar"><strong>3. Tambah pekerja</strong></p>
     <button class="tombol-besar" onclick="keView('pekerja')">➕ Tambah pekerja</button>
