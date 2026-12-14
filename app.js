@@ -938,8 +938,8 @@ function kartuAbsenOrang(org,tanggal){
     <span class="status-teks">${status[1]}</span></div>
     <div class="chip-baris">${chips}</div>
     ${a&&pec>0?`<div class="status-teks">${fmtHari(pec)} hari — <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (lembur ${rp(h.lemburRp)})`:""}</div>`:""}
-    <details class="lipat" ${a&&(a.lemburSore||a.lemburPagi)?"open":""}>
-    <summary>⏰ Jam & lembur</summary>
+    <details class="lipat">
+    <summary>⏰ Jam masuk–keluar (kalau mau rinci)</summary>
     <div class="baris-tombol">
       <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamMasuk')">🟢 Masuk sekarang${a&&a.jamMasuk?" ("+esc(a.jamMasuk)+")":""}</button>
       <button class="sekunder" onclick="jamSekarang('${org.id}','${tanggal}','jamKeluar')">🔴 Pulang sekarang${a&&a.jamKeluar?" ("+esc(a.jamKeluar)+")":""}</button>
@@ -1027,9 +1027,9 @@ function vAbsen(){
 if(typeof window!=="undefined")window.ketukPecahan=(pekerjaId,tanggal,pecahan)=>{
   const org=pekerjaById(pekerjaId);if(!org)return;
   let a=absenDi(pekerjaId,tanggal);
-  if(a){a.pecahan=pecahan;if(pecahan>1||pecahan===0)a.lemburJam=0;
+  if(a){a.pecahan=Math.min(1,pecahan);a.lemburSore=Math.max(0,pecahan-1);a.lemburPagi=0;if(pecahan>1||pecahan===0)a.lemburJam=0;
     if(a.upahSnapshot==null)a.upahSnapshot=org.upah;}
-  else{a={id:uid(),pekerjaId,tanggal,pecahan,lemburJam:0,upahSnapshot:org.upah,catatan:""};
+  else{a={id:uid(),pekerjaId,tanggal,pecahan:Math.min(1,pecahan),lemburSore:Math.max(0,pecahan-1),lemburPagi:0,lemburJam:0,upahSnapshot:org.upah,catatan:""};
     S.absen.push(a);}
   simpan();render();
   toast(`${org.nama}: ${pecahan===0?"tidak masuk":fmtHari(pecahan)+" hari"} — ${rp(upahAbsen(a).total)}`);
