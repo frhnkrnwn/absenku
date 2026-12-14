@@ -508,7 +508,7 @@ function kelompokDari(r){
   const grup=[];
   for(const b of r.baris){
     const nama=labelBidang(b.pekerja)||"Lainnya";
-    let g=grup.find(x=>x.nama===nama);
+    let g=grup.find(x=>x.nama.toLowerCase()===nama.toLowerCase());
     if(!g){g={nama,baris:[]};grup.push(g)}
     g.baris.push(b);
   }
@@ -976,7 +976,7 @@ function kartuAbsenOrang(org,tanggal){
   const status=!a?["belum","⚪ Belum diabsen"]:pec===0?["tidak","❌ Tidak masuk"]:["sudah","✅ Sudah diabsen"];
   return`<div class="kartu-orang status-${status[0]}">
     <div class="kepala-orang"><div><div class="nama-orang">${esc(org.nama)}</div>
-    <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""}</div></div>
+    <div class="label">${esc(peranDari(org))}${labelBidang(org)?" · "+esc(labelBidang(org)):""}</div></div>
     <span class="status-teks">${status[1]}</span></div>
     <div class="chip-baris">${chips}</div>
     ${a&&pec>0?`<div class="status-teks">${fmtHari(pecTotal)} hari — <span class="rp">${rp(h.total)}</span>${h.lemburRp?` (lembur ${rp(h.lemburRp)})`:""}</div>`:""}
@@ -1182,7 +1182,7 @@ function barisDaftarRekap(b){
   const lembur=(b.lemburSore||0)+(b.lemburPagi||0);
   return`<div class="daftar-baris">
     <div class="daftar-kiri"><strong>${esc(b.pekerja.nama)}</strong>
-      <span>${esc(peranDari(b.pekerja))}${b.pekerja.bidang?" · "+esc(b.pekerja.bidang):""} · ${fmtHari(b.grandTotalHari)} hari${lembur?" (termasuk lembur "+fmtHari(lembur)+")":""}${b.potongKasbon?" · kasbon −"+rp(b.potongKasbon):""}</span></div>
+      <span>${esc(peranDari(b.pekerja))}${labelBidang(b.pekerja)?" · "+esc(labelBidang(b.pekerja)):""} · ${fmtHari(b.grandTotalHari)} hari${lembur?" (termasuk lembur "+fmtHari(lembur)+")":""}${b.potongKasbon?" · kasbon −"+rp(b.potongKasbon):""}</span></div>
     <div class="daftar-kanan">${rp(b.bersih)}</div></div>`;
 }
 function daftarRekapHtml(r){
@@ -1280,7 +1280,7 @@ function vKasbon(){
   const sisaKasbon=daftar.reduce((t,k)=>t+(k.sisa||0),0);
   return`<div class="kartu"><details class="lipat"><summary><strong>Kasbon</strong>${sisaKasbon?" — sisa "+rp(sisaKasbon):""}</summary>
   ${aktif.length?`<details class="lipat"><summary>➕ Catat kasbon baru</summary><label>Pekerja
-    <select id="kbPekerja">${aktif.map(p=>`<option value="${p.id}">${esc(p.nama)}${p.bidang?" — "+esc(p.bidang):""}</option>`).join("")}</select></label>
+    <select id="kbPekerja">${aktif.map(p=>`<option value="${p.id}">${esc(p.nama)}${labelBidang(p)?" — "+esc(labelBidang(p)):""}</option>`).join("")}</select></label>
   <label>Jumlah kasbon (Rp)<input id="kbJumlah" type="text" inputmode="numeric" placeholder="mis. 200.000" oninput="formatNominal(this)"></label>
   <label>Tanggal<input id="kbTanggal" type="date" value="${hariIni()}"></label>
   <label>Cara potong dari gajian
@@ -1395,7 +1395,7 @@ function vPekerja(){
     const sisa=kasbonSisa(org.id).reduce((t,k)=>t+k.sisa,0);
     return`<div class="kartu-orang" id="pekerja-${org.id}">
       <div class="nama-orang">${esc(org.nama)} ${org.aktif?"":'<span class="badge">istirahat</span>'}</div>
-      <div class="label">${esc(peranDari(org))}${org.bidang?" · "+esc(org.bidang):""} · upah <span class="rp">${rp(org.upah)}</span>/hari · minggu ini ${b?fmtHari(b.totalHari)+" hari · "+rp(b.bersih):"0 hari"}${sisa?" · sisa kasbon "+rp(sisa):""}</div>
+      <div class="label">${esc(peranDari(org))}${labelBidang(org)?" · "+esc(labelBidang(org)):""} · upah <span class="rp">${rp(org.upah)}</span>/hari · minggu ini ${b?fmtHari(b.totalHari)+" hari · "+rp(b.bersih):"0 hari"}${sisa?" · sisa kasbon "+rp(sisa):""}</div>
       <div class="baris-tombol">
         <button class="sekunder" onclick="editPekerjaId='${org.id}';render();window.scrollTo(0,0)">✏️ Ubah</button>
       </div>
