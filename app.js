@@ -107,6 +107,10 @@ function peranDari(org){
   if(/pengawas|mandor|supervisor/i.test(b))return"Pengawas";
   return"Tukang";
 }
+function labelBidang(org){
+  const b=(org.bidang||"").trim();
+  if(peranDari(org)==="Kenek"&&b&&!/^kenek\b/i.test(b))return"Kenek "+b;
+  return b;}
 function absenDi(pekerjaId,tanggal){return S.absen.find(a=>a.pekerjaId===pekerjaId&&a.tanggal===tanggal)}
 function upahAbsen(a){ // pecahan x upah snapshot + lembur jam (upah/7 per jam, datar)
   const pec=+a.pecahan||0,upah=+a.upahSnapshot||0;
@@ -850,7 +854,7 @@ function eksporPdfDari(r){
     <div>Penerima,<div class="garis">( ............................ )</div></div></div>`;
   if(window.AndroidBridge&&window.AndroidBridge.cetakPdfData){
     const data={judul:kop.judul,sub:kop.sub,orang:r.baris.map(b=>({
-      nama:b.pekerja.nama+(b.pekerja.bidang?" ("+b.pekerja.bidang+")":""),
+      nama:b.pekerja.nama+(labelBidang(b.pekerja)?" ("+labelBidang(b.pekerja)+")":""),
       upah:b.pekerja.upah,hak:b.hak,potong:b.potongKasbon,bersih:b.bersih,
       totalHari:b.totalHari,lemburSore:b.lemburSore,lemburPagi:b.lemburPagi,
       grand:b.grandTotalHari,
@@ -1706,7 +1710,9 @@ if(typeof window!=="undefined")window.masukkanImpor=()=>{
   if(!imporSiap)return;let baru=0,absenBaru=0;
   for(const o of imporSiap){
     let org=S.pekerja.find(p=>p.nama.toLowerCase()===o.nama.toLowerCase());
-    if(!org){org={id:uid(),nama:o.nama,peran:o.peran||"Tukang",bidang:o.bidang,
+    if(!org){const bidangImpor=/^kenek$/i.test(o.peran||"")&&o.bidang&&!/^kenek\b/i.test(o.bidang)
+        ?"Kenek "+o.bidang:o.bidang;
+      org={id:uid(),nama:o.nama,peran:o.peran||"Tukang",bidang:bidangImpor,
       upah:o.upah||0,aktif:true};S.pekerja.push(org);baru++;}
     if(o.hari>0&&!absenDi(org.id,hariIni())){
       S.absen.push({id:uid(),pekerjaId:org.id,tanggal:hariIni(),
