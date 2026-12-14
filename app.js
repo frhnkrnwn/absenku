@@ -25,8 +25,8 @@ let modeLaporan="lengkap"; // lengkap | ringkas | kelompok
 let filterAbsen="semua"; // semua | tukang | kenek | tidak-masuk | belum
 
 function bawaan(){return{pekerja:[],absen:[],kasbon:[],bayar:[],
-  set:{namaUsaha:"",hariGajian:6,tema:"terang",huruf:"normal",jamStandar:7,polaJam:"pagi",jadwalJam:null,
-    aturanJam:{masuk:"08:00",pulang:"16:00",istirahat:1,
+  set:{namaUsaha:"",hariGajian:6,tema:"terang",huruf:"normal",jamStandar:8,polaJam:"pagi",jadwalJam:null,
+    aturanJam:{masuk:"08:00",pulang:"16:00",istirahat:0,
       lemburSoreSampai:"22:00",lemburSoreHari:1,
       lemburPagiDari:"02:00",lemburPagiHari:1}}}}
 function muat(){
@@ -1435,7 +1435,7 @@ function vLainnya(){
 }
 if(typeof window!=="undefined")window.pakaiPolaJam=pola=>{
   if(!POLA_JAM[pola])return;
-  S.set.polaJam=pola;S.set.jadwalJam={};
+  S.set.polaJam=pola;S.set.jadwalJam={};S.set.jamStandar=8;S.set.aturanJam.istirahat=0;
   for(let d=0;d<7;d++)S.set.jadwalJam[d]=POLA_JAM[pola].hari(d);
   simpan();render();toast("Jam kerja: "+POLA_JAM[pola].label);};
 if(typeof window!=="undefined")window.simpanPengaturan=()=>{
