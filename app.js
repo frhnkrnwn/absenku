@@ -76,7 +76,11 @@ async function pulihkanDariIndexedDB(){
 }
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const $=s=>document.querySelector(s);
-const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const nn=(v,d)=>v==null?d:v;
+function semuaCocok(teks,regex){const hasil=[];let m;regex.lastIndex=0;
+  while((m=regex.exec(teks))!==null){hasil.push(m);if(m.index===regex.lastIndex)regex.lastIndex++;}
+  return hasil;}
+const esc=s=>String(nn(s,"")).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rp=n=>"Rp"+Math.round(+n||0).toLocaleString("id-ID");
 const angkaDariNominal=v=>+String(v||"").replace(/[^0-9]/g,"")||0;
 const nominalTitik=v=>{const n=angkaDariNominal(v);return n?n.toLocaleString("id-ID"):""};
@@ -140,7 +144,7 @@ const POLA_JAM={
   campuran:{label:"Sen–Jum sore, Sab–Min pagi",
     hari:d=>(d>=1&&d<=5)?{masuk:"16:00",pulang:"00:00",lemburSampai:"04:00"}
       :{masuk:"08:00",pulang:"16:00",lemburSampai:"22:00"}}};
-function tambahJamStr(jam,n){const m=((keMenitJam(jam)??0)+n*60)%(24*60);
+function tambahJamStr(jam,n){const m=(nn(keMenitJam(jam),0)+n*60)%(24*60);
   return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")}
 function jadwalHari(d){ // d: 0=Minggu..6=Sabtu; selalu ada lemburSampai
   const j=S.set.jadwalJam&&S.set.jadwalJam[d];
@@ -150,7 +154,7 @@ function jadwalHari(d){ // d: 0=Minggu..6=Sabtu; selalu ada lemburSampai
   // jadwal lama hasil simpan pengaturan tidak menyimpan lemburSampai:
   // sore-dini hari (pulang lewat tengah malam) lembur penuh +4 jam (00.00->04.00),
   // pagi lembur penuh +6 jam (16.00->22.00)
-  const lewatTengahMalam=(keMenitJam(dasar.pulang)??0)<=(keMenitJam(dasar.masuk)??0);
+  const lewatTengahMalam=nn(keMenitJam(dasar.pulang),0)<=nn(keMenitJam(dasar.masuk),0);
   return{...dasar,lemburSampai:tambahJamStr(dasar.pulang,lewatTengahMalam?4:6)};}
 function jamTengahLembur(j){ // titik 1½ hari: tengah jendela lembur
   const m=(keMenitJam(j.pulang)+((keMenitJam(j.lemburSampai)-keMenitJam(j.pulang)+1440)%1440)/2)%1440;
@@ -171,11 +175,11 @@ function pecahanDariJam(jamMasuk,jamKeluar,istirahatJam=0,jamStandar=7,aturan){
       pecahan:Math.min(2,bulatSeperempat(bersihJam/standar)),
       lemburSore:0,lemburPagi:0,jamStandar:standar};
   }
-  const mStd=keMenitJam(aturan.masuk)??480;
-  let pStd=keMenitJam(aturan.pulang)??960;if(pStd<=mStd)pStd+=24*60;
-  let soreSampai=keMenitJam(aturan.lemburSoreSampai)??1320;
+  const mStd=nn(keMenitJam(aturan.masuk),480);
+  let pStd=nn(keMenitJam(aturan.pulang),960);if(pStd<=mStd)pStd+=24*60;
+  let soreSampai=nn(keMenitJam(aturan.lemburSoreSampai),1320);
   if(soreSampai<=pStd)soreSampai+=24*60;
-  const pagiDari=keMenitJam(aturan.lemburPagiDari)??120;
+  const pagiDari=nn(keMenitJam(aturan.lemburPagiDari),120);
   const durasiStandar=Math.max(1,(pStd-mStd)/60-(+aturan.istirahat||0));
   // harian: porsi jam standar yang dikerjakan
   const kerjaStandar=Math.max(0,(Math.min(keluar,pStd)-Math.max(masuk,mStd))/60
@@ -296,7 +300,7 @@ function zipStore(berkas){ // berkas: [{nama, isi(string)}] -> Uint8Array zip ta
   for(const p of semua){out.set(p,pos);pos+=p.length}
   return out;
 }
-const xmlEsc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const xmlEsc=s=>String(nn(s,"")).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 function refKolom(i){let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26}return s}
 /* sel: {v, t:"s"|"n", s:indeksStyle} ; baris: array sel; opsi: lebar kolom, gabung, bekuBaris */
 function sheetXml(baris,opsi={}){
@@ -425,7 +429,7 @@ function barisExcelRincian(r){
     baris.push([{v:tglSingkat(a.tanggal),s:ST.teks},{v:HARI[d.getDay()],s:ST.teks},
       {v:org.nama,s:ST.nama},{v:labelBidang(org)||"-",s:ST.teks},
       {v:a.jamMasuk||"",s:ST.tengah},{v:a.jamKeluar||"",s:ST.tengah},
-      {v:a.istirahatJam??"",t:a.istirahatJam==null?"s":"n",s:ST.tengah},
+      {v:nn(a.istirahatJam,""),t:a.istirahatJam==null?"s":"n",s:ST.tengah},
       {v:h.pecahan,t:"n",s:ST.tengah},{v:a.upahSnapshot,t:"n",s:ST.uang},
       {v:h.kotor,t:"n",s:ST.uang},{v:h.lemburSore,t:"n",s:ST.tengah},{v:h.lemburPagi,t:"n",s:ST.tengah},
       {v:h.lemburRp,t:"n",s:ST.uang},{v:h.total,t:"n",s:ST.uangTebal},
@@ -1021,7 +1025,7 @@ function kartuAbsenOrang(org,tanggal){
         onchange="ubahJamOrang('${org.id}','${tanggal}','jamKeluar',this.value)"></label>
     </div>
     <label>Istirahat (jam)<input type="number" inputmode="decimal" min="0" step="0.5"
-      value="${a?a.istirahatJam??"":""}" placeholder="mis. 1"
+      value="${a?nn(a.istirahatJam,""):""}" placeholder="mis. 1"
       onchange="ubahJamOrang('${org.id}','${tanggal}','istirahatJam',this.value)"></label>
     ${a&&a.jamMasuk&&a.jamKeluar?(()=>{const at=aturanUntukTanggal(tanggal);const h=pecahanDariJam(a.jamMasuk,a.jamKeluar,a.istirahatJam,S.set.jamStandar,at);
       return`<p class="label">Jam kerja hari ini: ${esc(at.masuk)}–${esc(at.pulang)} = 1 hari,
@@ -1667,13 +1671,13 @@ function parseXlsx(files){
   let shared=[];
   if(files["xl/sharedStrings.xml"]){
     const xml=dec.decode(files["xl/sharedStrings.xml"]);
-    shared=[...xml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>
-      [...m[1].matchAll(/<t[^>]*>([^<]*)<\/t>/g)].map(x=>lepasEntitas(x[1])).join(""));}
+    shared=semuaCocok(xml,/<si>([\s\S]*?)<\/si>/g).map(m=>
+      semuaCocok(m[1],/<t[^>]*>([^<]*)<\/t>/g).map(x=>lepasEntitas(x[1])).join(""));}
   const sheetNama=Object.keys(files).find(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n));
   const xml=dec.decode(files[sheetNama]);const baris=[];
-  for(const rm of xml.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)){
+  for(const rm of semuaCocok(xml,/<row[^>]*>([\s\S]*?)<\/row>/g)){
     const sel=[];
-    for(const cm of rm[1].matchAll(/<c r="([A-Z]+)\d+"([^>]*)>([\s\S]*?)<\/c>/g)){
+    for(const cm of semuaCocok(rm[1],/<c r="([A-Z]+)\d+"([^>]*)>([\s\S]*?)<\/c>/g)){
       let col=0;for(const ch of cm[1])col=col*26+(ch.charCodeAt(0)-64);col--;
       const v=/<v>([^<]*)<\/v>/.exec(cm[3]);
       const inline=/<t[^>]*>([^<]*)<\/t>/.exec(cm[3]);
@@ -1828,7 +1832,7 @@ function parseXls(buf){
       taruh(bdv.getUint16(0,true),bdv.getUint16(2,true),
         String(bdv.getFloat64(6,true)));}
   }
-  return baris.map(r=>Array.from({length:r.length},(_,i)=>r[i]??""));
+  return baris.map(r=>Array.from({length:r.length},(_,i)=>nn(r[i],"")));
 }
 function cocokkanKolom(baris){
   const kunci={nama:["nama","pekerja","karyawan","tukang","orang"],
